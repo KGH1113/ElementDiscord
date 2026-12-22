@@ -61,11 +61,6 @@ internal static class ChatChrome
   public static View BarButton(string label, Action action, ButtonStyle style = ButtonStyle.Standard) =>
     Button(Text(label).Font(Font.Caption.Sized(13)).LineLimit(1), action, style).Frame(height: 34);
 
-  /// <summary>A quieter button on the line under the bar.</summary>
-  public static View SmallButton(string label, Action action) =>
-    Button(Text(label).Font(Font.Caption.Sized(12.5f)).LineLimit(1).Frame(height: 28), action, ButtonStyle.Plain)
-      .ButtonStyle(new ButtonSurfaceStyle(Raised, 8, new Insets(0, 11)));
-
   /// <summary>
   /// Element's switch as its property rows draw it: a track with a knob at its
   /// on or off end. It only shows <paramref name="on"/>; the row around it takes the click.

@@ -42,11 +42,7 @@ internal sealed class ConnectionCommands
 
   public void OpenPortal() => Application.OpenURL(DiscordApp.PortalUrl);
 
-  public void CopyRedirect()
-  {
-    GUIUtility.systemCopyBuffer = DiscordApp.RedirectUri;
-    _notice(_text.RedirectCopied, false);
-  }
+  public void CopyRedirect() => GUIUtility.systemCopyBuffer = DiscordApp.RedirectUri;
 
   // Says no the way a person does: the field shakes its head, and the notice says what would work.
   private void Refuse(string notice)

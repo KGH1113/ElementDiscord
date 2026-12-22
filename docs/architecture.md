@@ -24,6 +24,13 @@ because the Unity preview copies the sources flat.
 `Overlay/ChatElement` alone also knows `Editing`. `ArchitectureTests` holds this table against the sources;
 change the two together.
 
+## The guide
+
+`Editing/Guide/` is the way from nothing to a connected channel. `GuideState` keeps the step while the guide is
+closed, and `Shown` moves on by itself once Discord has signed the player in. The pictures are of Discord's pages with
+every account, app and ID replaced, and are embedded in the DLL. `ConnectGuide.Picture` gives the marks in the page's own
+units (800 by 400 for each picture), so a new picture needs new marks.
+
 ## Threads
 
 - `DiscordConnection` owns one background thread. It alone touches the pipe, the listener and the token

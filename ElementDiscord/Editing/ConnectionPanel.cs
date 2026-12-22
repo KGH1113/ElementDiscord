@@ -1,5 +1,4 @@
 using ElementDiscord.Editing.Connection;
-using ElementDiscord.Session;
 using ElementKit;
 using ElementUI;
 using static ElementUI.UI;
@@ -8,9 +7,9 @@ namespace ElementDiscord.Editing;
 
 /// <summary>
 /// Where the chat comes from, as the top bar of the editing screen's chat
-/// window: a lamp, then a field for the player's own Discord app while signed
-/// out, or the channel and what it is doing. Under it stands one line at most:
-/// what an app needs while there is none, or what went wrong.
+/// window: a lamp, then one button that opens the guide while signed out, or
+/// the channel and what it is doing. Only when something needs the player, a
+/// line under it says what.
 /// </summary>
 /// <remarks>
 /// The sign-in and the channel are the session's, not <c>ChatSettings</c>':
@@ -19,30 +18,24 @@ namespace ElementDiscord.Editing;
 /// </remarks>
 internal static class ConnectionPanel
 {
-  public static View Body<T>(EditorViewModel<T> vm)
-    where T : class, new()
+  public static View Body(ConnectionParts parts)
   {
-    var text = new ConnectionText(vm.L);
-    var form = new ConnectionForm(CurrentChat.Session.ClientId);
-    var shake = new FieldShake();
-    var commands = new ConnectionCommands(form, text, vm.Notice, shake.Shake);
-    var session = ConnectionStatus.Poll(vm);
-    Polled<bool> active = session.Active;
-
+    Polled<bool> active = parts.Session.Active;
     View bar = HStack(
         8,
-        ConnectionLamp.Body(session),
+        ConnectionLamp.Body(parts.Session),
         If(
             () => active.Value,
-            () => ConnectedSource.Body(session, commands, text),
-            () => AppField.Body(form, shake, commands, text)
+            () => ConnectedSource.Body(parts.Session, parts.Commands, parts.Text),
+            () =>
+              ChatChrome.BarButton(parts.GuideText.Connect, () => parts.Guide.Open.Value = true, ButtonStyle.Prominent)
           )
-          .Frame(maxWidth: float.PositiveInfinity)
+          .Frame(maxWidth: float.PositiveInfinity, alignment: Alignment.Leading)
       )
       .Padding(new Insets(0, 14, 0, 9))
       .Frame(maxWidth: float.PositiveInfinity, height: ChatChrome.BarHeight);
 
     // Drawn the same wherever it stands, a property column included.
-    return VStack(0, bar, ProblemLine.Body(session, text), SetupLine.Body(session, commands, text)).ControlStyle(null);
+    return VStack(0, bar, ProblemLine.Body(parts.Session, parts.Text)).ControlStyle(null);
   }
 }

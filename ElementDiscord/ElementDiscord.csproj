@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Update="Info.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Editing/Guide/Pictures/*.jpg" LogicalName="ElementDiscord.Guide.%(Filename).jpg" />
     <InternalsVisibleTo Include="ElementDiscord.Tests" />
     <!-- Element owns both assemblies. Private copies break its element discovery. -->
     <Reference Include="ElementKit" HintPath="$(ElementKitDll)" Private="false" />

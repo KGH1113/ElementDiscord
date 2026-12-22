@@ -22,6 +22,7 @@ mkdir -p "$target/Editor"
 node "$host/scripts/ui-preview/prepare.mjs" "$host" "$target"
 node "$root/scripts/preview.mjs" "$root" "$target"
 install -m 644 "$ADOFAI_MANAGED/Newtonsoft.Json.dll" "$target/Plugins/"
+export ELEMENT_DISCORD_PICTURES="$root/ElementDiscord/Editing/Guide/Pictures"
 export ELEMENT_DISCORD_PREVIEW="$out" UI_PREVIEW_SCALE=2 UNITY_MOD_MANAGER_DLL
 if ! "$UNITY_EXE" -batchmode -quit -projectPath "$fixture" \
   -executeMethod Element.Editor.SettingsPreview.RenderChat -logFile "$out/editor.log" ||

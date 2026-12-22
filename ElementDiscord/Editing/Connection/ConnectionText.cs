@@ -12,32 +12,18 @@ internal sealed class ConnectionText
   // say: the editor's vm.L(korean, english).
   public ConnectionText(Func<string, string, string> say) => _l = say;
 
-  public string FieldPlaceholder => _l("Discord 애플리케이션 ID", "Discord application ID");
+  public string FieldPlaceholder => _l("Client ID", "Client ID");
   public string Paste => _l("붙여넣기", "Paste");
   public string SignIn => _l("로그인", "Sign in");
   public string SignOut => _l("로그아웃", "Sign out");
   public string Cancel => _l("취소", "Cancel");
-  public string OpenPortal => _l("Discord 앱 만들기", "Create a Discord app");
-  public string CopyRedirect => _l("리디렉션 주소 복사", "Copy redirect address");
   public string NoChannels => _l("볼 수 있는 채널이 없어요", "No channels to show");
 
-  public string OpenPortalHint =>
-    _l("Discord 개발자 페이지를 열어요", "Opens Discord's developer page");
-
-  public string CopyRedirectHint =>
-    _l("앱의 OAuth2 → Redirects에 넣어 주세요", "Add it under your app's OAuth2 → Redirects");
-
-  public string RedirectCopied =>
-    _l(
-      "복사했어요. 앱의 OAuth2 → Redirects에 붙여넣고 저장해 주세요.",
-      "Copied. Paste it under your app's OAuth2 → Redirects and save."
-    );
-
   public string NothingToPaste =>
-    _l("앱의 애플리케이션 ID를 복사한 뒤 다시 눌러 주세요.", "Copy your app's application ID, then press Paste again.");
+    _l("Client ID를 복사한 뒤 다시 눌러 주세요.", "Copy the Client ID, then press Paste again.");
 
   public string NoAppId =>
-    _l("애플리케이션 ID는 17자리 이상의 숫자예요.", "An application ID is a number of 17 digits or more.");
+    _l("Client ID는 17자리 이상의 숫자예요.", "A Client ID is a number of 17 digits or more.");
 
   // On the button that opens the list.
   [Pure]
@@ -78,8 +64,8 @@ internal sealed class ConnectionText
         "Another program is using the sign-in address. Close it, then sign in again."
       ),
       ConnectionState.BadApp => _l(
-        "Discord가 이 앱을 거절했어요. 애플리케이션 ID와 리디렉션 주소를 확인해 주세요.",
-        "Discord refused this app. Check its application ID and redirect address."
+        "Discord가 이 앱을 거절했어요. Client ID와 돌아올 주소를 확인해 주세요.",
+        "Discord refused this app. Check its Client ID and return address."
       ),
       ConnectionState.NoAccess => _l(
         "이 채널을 읽을 수 없어요. 다른 채널을 골라 주세요.",

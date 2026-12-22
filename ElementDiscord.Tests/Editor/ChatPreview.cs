@@ -20,6 +20,7 @@ using ElementDiscord.Discord.Auth;
 using ElementDiscord.Discord.Client;
 using ElementDiscord.Discord.Ipc;
 using ElementDiscord.Discord.Messages;
+using ElementDiscord.Editing.Guide;
 using ElementDiscord.Overlay.Avatars;
 using ElementDiscord.Overlay.Feed;
 using ElementDiscord.Overlay.Settings;
@@ -50,6 +51,10 @@ namespace Element.Editor
       ElementUI.Runtime.CheckPlacement = true;
       ElementUI.Runtime.ErrorReported += RecordUiError;
       InstalledDiscord();
+      GuidePictures.Source = name =>
+        File.OpenRead(
+          Path.Combine(Environment.GetEnvironmentVariable("ELEMENT_DISCORD_PICTURES"), name + ".jpg")
+        );
       try
       {
         ChatScreen(SystemLanguage.Korean, "ko");
@@ -187,8 +192,12 @@ namespace Element.Editor
         void Shows(string text) =>
           Assert(Words((RectTransform)workspace.transform).Any(word => word.Contains(text)), "Shown: " + text + " in " + string.Join(" / ", Words((RectTransform)workspace.transform)));
 
+        Assert(
+          Field<ElementKit.IEditorPolls>(screen, "_screenPolls") != null,
+          "The screen was built: " + string.Join(" | ", warnings) + string.Join(" | ", _uiErrors)
+        );
         Apply();
-        Shows(L("Discord 앱 만들기", "Create a Discord app"));
+        Shows(L("Discord 연결", "Connect Discord"));
         Assert(Words(PreviewBody(screen)).Any(word => word.Contains(ChatSamples.For(ko)[^1].Text)), "The sample");
         Save("setup");
         string saving = L("이름·채팅을 리플레이에 저장", "Save names and chat in replays");
@@ -234,18 +243,41 @@ namespace Element.Editor
         Assert(Working() == JsonUtility.ToJson(new ChatSettings()), "Reset to defaults");
         Assert(Field<System.Collections.IList>(screen, "_variants").Count == 6, "The second scene and five looks");
 
-        _session.SignIn(App);
+        Press(ButtonWith(L("Discord 연결", "Connect Discord")));
+        Apply();
+        foreach (string step in new[] { "create", "name", "address", "save", "id" })
+        {
+          Save("guide-" + step);
+          if (step == "id")
+          {
+            string copied = GUIUtility.systemCopyBuffer;
+            GUIUtility.systemCopyBuffer = "https://discord.com/developers/applications/" + App + "/oauth2";
+            Press(ButtonWith(L("붙여넣기", "Paste")));
+            GUIUtility.systemCopyBuffer = copied;
+            Apply();
+          }
+          Press(ButtonWith(L("다음", "Next")));
+          Apply();
+        }
+        Save("guide-sign-in");
+        Press(ButtonWith(L("로그인", "Sign in")));
         _connection.State = ConnectionState.SigningIn;
         Apply();
         Shows(L("브라우저에서", "in your browser"));
         Save("signing-in");
+        _connection.State = ConnectionState.SignInDenied;
+        Apply();
+        Save("denied");
         _connection.State = ConnectionState.NeedsChannel;
         _connection.Tokens = new DiscordTokens("a", "r", DateTime.UtcNow.AddDays(7));
         Apply();
-        Press(ButtonWith(L("채널 고르기", "Pick a channel")));
         _session.Browse(PreviewConnection.Home);
         Apply();
+        Shows(L("채널을 골라요", "Pick a channel"));
         Save("channels");
+        Press(ButtonWith("# stream-chat"));
+        Apply();
+        Assert(_session.ChannelId.EndsWith("3"), "Picking a channel ends the guide");
         NamedItem channel = _connection.Channels[0];
         _session.Choose(channel);
         _connection.State = ConnectionState.Live;

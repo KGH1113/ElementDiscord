@@ -1,3 +1,5 @@
+using ElementDiscord.Editing.Connection;
+using ElementDiscord.Editing.Guide;
 using ElementDiscord.Editing.Inspector;
 using ElementDiscord.Editing.Window;
 using ElementDiscord.Overlay.Body;
@@ -44,13 +46,14 @@ internal static class ChatEditor
   public static View Body(EditorViewModel<ChatSettings> vm, ChatStage stage)
   {
     ChatStage.Editing = stage;
+    ConnectionParts connection = ConnectionParts.Make(vm);
     return VStack(
         spacing: 12,
         Header(),
         HStack(
             20,
             VAlignment.Top,
-            VStack(spacing: 12, ChatWindow.Body(vm, stage), LookStrip.Body(vm))
+            VStack(spacing: 12, ChatWindow.Body(vm, stage, connection), LookStrip.Body(vm))
               .Frame(maxWidth: Unbounded, maxHeight: Unbounded),
             ChatInspector.Body(vm)
           )
@@ -59,6 +62,7 @@ internal static class ChatEditor
       // As wide as Element's own editors lay their content out, margins apart, and centered on a wider screen.
       .Frame(maxWidth: ContentWidth, maxHeight: Unbounded, alignment: Alignment.Top)
       .Padding(new Insets(0, Margin, 20, Margin))
+      .Overlay(ConnectGuide.Over(connection))
       .OnDispose(() =>
       {
         if (ReferenceEquals(ChatStage.Editing, stage))
