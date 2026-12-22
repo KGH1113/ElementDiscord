@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using ElementDiscord.Chat;
 using ElementDiscord.Discord.Ipc;
@@ -32,6 +33,7 @@ internal sealed class ChannelReader
   private int _asked;
   private bool _told;
   private string _selfId = "";
+  private Dictionary<string, string> _names;
 
   // Empty while nothing is read.
   public string Channel { get; private set; } = "";
@@ -65,10 +67,32 @@ internal sealed class ChannelReader
     Name = ChatText.Clean(MessageReader.Text(data, "name"), 100);
     Server = MessageReader.Text(data, "guild_id");
     _voice = DiscordConnection.IsVoice((data as JObject)?["type"]);
+    _names = Names(rpc, Server);
     Page(data);
     _asked = 0;
     _told = false;
     _sinceOpened.Restart();
+  }
+
+  // The names of the server's channels, for messages that mention one. Discord knows them without asking anyone.
+  private static Dictionary<string, string> Names(RpcClient rpc, string server)
+  {
+    var names = new Dictionary<string, string>();
+    if (server.Length == 0)
+      return names;
+    try
+    {
+      JToken data = rpc.Command("GET_CHANNELS", new JObject { ["guild_id"] = server });
+      if ((data as JObject)?["channels"] is JArray channels)
+        foreach (JToken channel in channels)
+          if (ChatText.Clean(MessageReader.Text(channel, "name"), 100) is { Length: > 0 } name)
+            names[MessageReader.Text(channel, "id")] = name;
+    }
+    catch (RpcError error) when (!error.Closed)
+    {
+      // A mention then says only that it is a channel.
+    }
+    return names;
   }
 
   // Discord answers at once with the messages it happens to hold, however old, and only then fetches the newest
@@ -102,7 +126,7 @@ internal sealed class ChannelReader
   {
     var given = (data as JObject)?["messages"] as JArray;
     UnopenedVoice = _voice && given is not { Count: > 0 };
-    ChatLine[] page = MessageReader.ReadPage(given, _selfId);
+    ChatLine[] page = MessageReader.ReadPage(given, _selfId, _names);
     if (page != null)
       _changed(MessageChange.Page(Channel, page));
     // Never what they say or where.
@@ -136,9 +160,9 @@ internal sealed class ChannelReader
     if (Channel.Length == 0 || MessageReader.Text(data, "channel_id") != Channel)
       return;
     JToken message = (data as JObject)?["message"];
-    if (name == Created && MessageReader.Read(message, _selfId) is { } line)
+    if (name == Created && MessageReader.Read(message, _selfId, _names) is { } line)
       _changed(MessageChange.Created(Channel, line));
-    else if (name == Updated && MessageReader.ReadUpdate(message, _selfId) is { } update)
+    else if (name == Updated && MessageReader.ReadUpdate(message, _selfId, _names) is { } update)
       _changed(MessageChange.Updated(Channel, update));
     else if (name == Deleted && MessageReader.TryId(message, out ulong id))
       _changed(MessageChange.Deleted(Channel, id));

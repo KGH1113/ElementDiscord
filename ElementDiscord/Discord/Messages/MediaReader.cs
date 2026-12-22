@@ -34,7 +34,14 @@ internal static class MediaReader
     var media = new List<ChatMedia>();
     Each(message["attachments"], item => media.Add(Attachment(item)));
     Each(message["sticker_items"], item => media.Add(Sticker(item)));
-    Each(message["embeds"], item => media.Add(Embed(item)));
+    Each(
+      message["embeds"],
+      item =>
+      {
+        if (!CardReader.IsCard(item))
+          media.Add(Embed(item));
+      }
+    );
     media.RemoveAll(item => item == null);
     if (media.Count > Most)
       media.RemoveRange(Most, media.Count - Most);
@@ -107,6 +114,25 @@ internal static class MediaReader
     media.Name = ChatText.Clean(MessageReader.Text(item, "title"), 60);
     return media;
   }
+
+  // A card's own picture, and the small one beside its words. A page's or a video's picture is its own.
+  public static void CardPictures(JObject embed, out ChatMedia image, out ChatMedia thumbnail)
+  {
+    image = Embed(embed);
+    thumbnail = null;
+    string type = MessageReader.Text(embed, "type");
+    if (image == null || type == "video" || MessageReader.Text(embed["image"], "proxy_url").Length != 0)
+    {
+      if (type != "video")
+        thumbnail = Make(embed["thumbnail"] as JObject, MediaKind.Picture);
+      return;
+    }
+    (image, thumbnail) = (null, image);
+  }
+
+  // A small round one; empty for none.
+  public static string Icon(string address) =>
+    address.StartsWith("https://", StringComparison.Ordinal) ? Sized(address, 64, 64, MediaKind.Video) : "";
 
   // A GIF from a site that keeps them. It comes as a short video and a still picture, hardly ever as a GIF.
   private static ChatMedia Moving(JObject item, JObject picture)

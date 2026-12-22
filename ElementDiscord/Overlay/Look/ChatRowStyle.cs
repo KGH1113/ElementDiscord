@@ -20,6 +20,12 @@ internal static class ChatRowStyle
     SpoilerFill = Rgb(0x1E1F22),
     MarkFill = new(0, 0, 0, .62f);
 
+  /// <summary>Behind a card, over any panel.</summary>
+  public static readonly Color CardFill = new(.5f, .52f, .58f, .13f);
+
+  /// <summary>The bar at a card's side, faint for a card without a color.</summary>
+  public static Color CardBar(int color) => color < 0 ? new Color(.5f, .52f, .58f, .4f) : Rgb(color);
+
   // The backgrounds of Discord's default pictures.
   private static readonly Color[] Defaults =
   {

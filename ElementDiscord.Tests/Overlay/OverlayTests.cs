@@ -53,7 +53,7 @@ internal static class OverlayTests
   {
     var line = Line("a", 5);
     line.Text = "hi " + ChatLine.MentionStart + "@me" + ChatLine.MentionEnd + " <b>";
-    Check(ChatWords.Message(line, true, Color.white, Color.white, true, 0) == "hi <color=#FFFFFFFF>@me</color> ‹b›", "Only our tags");
+    Check(ChatWords.Message(line, true, Color.white, Color.white, true, true, 0) == "hi <color=#FFFFFFFF>@me</color> ‹b›", "Only our tags");
     Check(ChatWords.Time(line.Sent, true) == "오후 12:05" && ChatWords.Time(line.Sent, false) == "12:05 PM", "Noon");
     Check(ChatWords.Time(line.Sent.AddHours(-12), false) == "12:05 AM", "Midnight");
     string Said(string text, ChatNote note = ChatNote.None, ChatMedia[] media = null, bool shown = true) =>
@@ -63,12 +63,18 @@ internal static class OverlayTests
         Color.white,
         Color.white,
         shown,
+        true,
         0
       );
     Check(Said("", ChatNote.Forwarded) == "<color=#FFFFFFFF>Forwarded message</color>", "A forward says so");
     var one = new[] { new ChatMedia { Width = 10, Height = 10 } };
     Check(Said("", media: one) == "" && Said("", media: one, shown: false).Contains("Picture"), "A picture that is not shown is named");
     Check(Said("a" + ChatEmoji.Server("5", "ok") + ChatEmoji.Mark("😀")) == "a:ok:😀", "Emoji without a picture are words");
+    var card = new ChatCard { Title = "T", Text = "a\nb", Foot = "f", Time = new DateTime(2020, 1, 2, 20, 35, 0) };
+    Check(ChatWords.Card(card.Text, Color.white, 0) == "a\nb", "A card keeps its lines");
+    Check(ChatWords.CardFoot(card, true, Color.white, 0) == "f · 2020-01-02 오후 8:35", "Its foot and time");
+    line = new ChatLine { Cards = new[] { card } };
+    Check(ChatWords.Message(line, true, Color.white, Color.white, true, false, 0) == "T a b", "In one line where cards do not show");
     Check(ChatRowStyle.Letter("🌸 sky") == "S" && ChatRowStyle.Letter("sky") == "S" && ChatRowStyle.Letter("") == "", "Letter");
   }
 

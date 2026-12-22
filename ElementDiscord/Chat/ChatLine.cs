@@ -22,6 +22,7 @@ internal sealed class ChatLine
   public string Name = "";
   public string Text = "";
   public ChatMedia[] Media = ChatMedia.None;
+  public ChatCard[] Cards = ChatCard.None;
   public ChatNote Note;
 
   // Only a link, whose picture Discord sends a moment later.
@@ -47,7 +48,19 @@ internal sealed class ChatLine
     ulong.TryParse(AuthorId, out ulong id) ? (int)((id >> 22 == 0 ? id : id >> 22) % Tints) : 0;
 
   // Nothing in it can be shown.
-  public bool Blank => string.IsNullOrEmpty(Text) && Note == ChatNote.None && (Media == null || Media.Length == 0);
+  public bool Blank =>
+    string.IsNullOrEmpty(Text) && Note == ChatNote.None && Media is not { Length: > 0 } && Cards is not { Length: > 0 };
+
+  // Whether a picture is one of its own or in one of its cards.
+  public bool Holds(ChatMedia media)
+  {
+    if (Array.IndexOf(Media, media) >= 0)
+      return true;
+    foreach (ChatCard card in Cards)
+      if (card.Image == media || card.Thumbnail == media)
+        return true;
+    return false;
+  }
 
   public ChatLine Clone() => (ChatLine)MemberwiseClone();
 }

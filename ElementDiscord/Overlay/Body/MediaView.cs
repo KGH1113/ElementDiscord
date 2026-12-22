@@ -25,11 +25,13 @@ internal static class MediaView
       )
       .Padding(() => new Insets(ChatMeasures.MediaGap(e.Settings.FontSize), 0, ChatMeasures.MediaGap(e.Settings.FontSize), 0));
 
-  private static View Tile(
+  // inCard: in the narrower room a card leaves.
+  public static View Tile(
     ElementContext<ChatSettings> e,
     ItemSlot<MediaTile> tile,
     Polled<int> pictures,
-    bool compact
+    bool compact,
+    bool inCard = false
   ) =>
     If(
         () => CurrentPictures.Covered(tile.Value.Media, pictures.Value),
@@ -37,16 +39,17 @@ internal static class MediaView
         () => Picture(e, tile, pictures)
       )
       .Frame(
-        width: () => Size(e.Settings, tile.Value, compact).x,
-        height: () => Size(e.Settings, tile.Value, compact).y
+        width: () => Size(e.Settings, tile.Value, compact, inCard).x,
+        height: () => Size(e.Settings, tile.Value, compact, inCard).y
       )
       .Padding(() => new Insets(0, tile.Value.Index == 0 ? 0 : ChatMeasures.MediaGap(e.Settings.FontSize), 0, 0));
 
   [ElementUI.Pure]
-  private static Vector2 Size(ChatSettings settings, MediaTile tile, bool compact) =>
+  private static Vector2 Size(ChatSettings settings, MediaTile tile, bool compact, bool inCard) =>
     ChatMeasures.Tile(
       tile,
-      ChatMeasures.Content(settings.Width, settings.FontSize, settings.ShowPanel, settings.ShowAvatars, compact),
+      ChatMeasures.Content(settings.Width, settings.FontSize, settings.ShowPanel, settings.ShowAvatars, compact)
+        - (inCard ? ChatMeasures.CardPadding(settings.FontSize).Horizontal : 0),
       settings.PictureHeight,
       settings.FontSize
     );

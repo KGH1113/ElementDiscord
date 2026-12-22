@@ -167,7 +167,7 @@ internal sealed class MediaShelf : IDisposable
   private ulong OrderOf(ChatMedia media)
   {
     foreach (ChatLine line in _lines)
-      if (Array.IndexOf(line.Media, media) >= 0)
+      if (line.Holds(media))
         return line.Id;
     return ulong.MaxValue;
   }
@@ -176,8 +176,17 @@ internal sealed class MediaShelf : IDisposable
   {
     _wanted.Clear();
     for (int i = Math.Max(0, lines.Length - ChatLine.Capacity); i < lines.Length; i++)
+    {
       foreach (ChatMedia media in lines[i].Media)
         _wanted.Add(media.Address);
+      foreach (ChatCard card in lines[i].Cards)
+      {
+        if (card.Image != null)
+          _wanted.Add(card.Image.Address);
+        if (card.Thumbnail != null)
+          _wanted.Add(card.Thumbnail.Address);
+      }
+    }
     foreach (string address in _entries.Keys)
       if (!_wanted.Contains(address))
         _gone.Add(address);

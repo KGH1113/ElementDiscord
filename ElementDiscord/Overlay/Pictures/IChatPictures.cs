@@ -12,6 +12,9 @@ internal interface IChatPictures
   // Round. Null while there is none; the default picture stands in.
   Texture Avatar(ChatLine line);
 
+  // Any small one, cut round. Null while there is none.
+  Texture Round(string address);
+
   // A server's, square. Null while there is none.
   Texture Icon(string address);
 

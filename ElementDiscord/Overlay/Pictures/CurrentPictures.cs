@@ -16,6 +16,9 @@ internal static class CurrentPictures
   public static Texture Avatar(ChatLine line, int revision) => line == null ? null : Pictures?.Avatar(line);
 
   [ElementUI.Pure]
+  public static Texture Round(string address, int revision) => Pictures?.Round(address);
+
+  [ElementUI.Pure]
   public static Texture Icon(string address, int revision) => Pictures?.Icon(address);
 
   [ElementUI.Pure]

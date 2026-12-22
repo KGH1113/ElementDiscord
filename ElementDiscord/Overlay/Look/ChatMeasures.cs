@@ -80,6 +80,16 @@ internal static class ChatMeasures
 
   public const float MediaCorner = 6;
 
+  public static float CardBar(float size) => Mathf.Max(3, Em(size, .22f));
+
+  /// <summary>Above the first part of a card stands its own gap as well.</summary>
+  public static Insets CardPadding(float size) =>
+    new(Em(size, .3f), CardBar(size) + Em(size, .65f), Em(size, .6f), Em(size, .7f));
+
+  public static float CardIcon(float size) => Em(size, 1.2f);
+
+  public static float CardThumbnail(float size) => Em(size, 3.4f);
+
   /// <summary>How tall a picture may be.</summary>
   public static float MediaHeight(float height) => Kept(height, 160, 40, 600);
 

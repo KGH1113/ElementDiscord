@@ -60,6 +60,8 @@ units (800 by 400 for each picture), so a new picture needs new marks.
   player has opened that chat in Discord (`UnopenedVoice`).
 - A forwarded message comes without its words or pictures. `MessageReader` marks it (`ChatNote`); a message a person
   sent that holds nothing readable is marked too, so none goes missing silently.
+- `CardReader` turns embeds into `ChatCard`s; an embed that is only a picture stays `ChatMedia`. A channel mention is an ID,
+  so `ChannelReader` asks for the server's channel names before it reads a page.
 - `messages.read` and `rpc` are limited by Discord for apps it has not approved. The app's owner uses their own.
 
 ## Pictures

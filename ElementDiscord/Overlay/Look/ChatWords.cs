@@ -20,12 +20,42 @@ internal static class ChatWords
   /// A message with its mentions in their color. <paramref name="pictures"/> is the pictures' revision as the
   /// caller read it: an emoji's picture may turn into words later. <paramref name="media"/>: its pictures show.
   /// </summary>
-  public static string Message(ChatLine line, bool korean, Color time, Color mention, bool media, int pictures)
+  public static string Message(ChatLine line, bool korean, Color time, Color mention, bool media, bool cards, int pictures)
   {
     if (line == null)
       return "";
     Words.Clear();
-    Said(line, korean, time, mention, media, pictures);
+    Said(line, korean, time, mention, media, cards, pictures);
+    return Words.ToString();
+  }
+
+  /// <summary>A part of a card, its lines kept.</summary>
+  public static string Card(string text, Color mention, int pictures)
+  {
+    Words.Clear();
+    Body(text, mention, pictures);
+    return Words.ToString();
+  }
+
+  /// <summary>A card's last line: its foot, and when.</summary>
+  public static string CardFoot(ChatCard card, bool korean, Color mention, int pictures)
+  {
+    if (card == null)
+      return "";
+    Words.Clear();
+    Body(card.Foot, mention, pictures);
+    if (card.Time == default)
+      return Words.ToString();
+    if (card.Foot.Length != 0)
+      Words.Append(" · ");
+    Words
+      .Append(
+        card.Time.Date == DateTime.Today ? (korean ? "오늘" : "Today")
+          : card.Time.Date == DateTime.Today.AddDays(-1) ? (korean ? "어제" : "Yesterday")
+          : card.Time.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+      )
+      .Append(' ')
+      .Append(Time(card.Time, korean));
     return Words.ToString();
   }
 
@@ -47,6 +77,7 @@ internal static class ChatWords
     Color name,
     Color mention,
     bool media,
+    bool cards,
     int pictures
   )
   {
@@ -65,7 +96,7 @@ internal static class ChatWords
       Body(ChatEmoji.Mark(line.Name), default, pictures);
       Words.Append("</color>  ");
     }
-    Said(line, korean, time, mention, media, pictures);
+    Said(line, korean, time, mention, media, cards, pictures);
     return Words.ToString();
   }
 
@@ -82,10 +113,15 @@ internal static class ChatWords
       : hour + ":" + sent.Minute.ToString("00") + (morning ? " AM" : " PM");
   }
 
-  // What the message says, or what kind it is when it has no words. media: whether its pictures show.
-  private static void Said(ChatLine line, bool korean, Color time, Color mention, bool media, int pictures)
+  // What the message says, or what kind it is when it has no words. media: whether its pictures show; cards: whether its cards do.
+  private static void Said(ChatLine line, bool korean, Color time, Color mention, bool media, bool cards, int pictures)
   {
     Body(line.Text, mention, pictures);
+    if (line.Text.Length == 0 && line.Cards.Length != 0 && !cards)
+    {
+      Body(line.Cards[0].Words, mention, pictures);
+      return;
+    }
     bool hidden = line.Media.Length != 0 && !media;
     if (line.Text.Length != 0 || (line.Note == ChatNote.None && !hidden))
       return;
@@ -148,7 +184,8 @@ internal static class ChatWords
       letter == '<' ? '‹'
       : letter == '>' ? '›'
       : letter == '\\' ? '＼'
-      : letter < ' ' ? ' '
+      // Only a card's words still have line breaks.
+      : letter < ' ' && letter != '\n' ? ' '
       : letter
     );
 }

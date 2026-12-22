@@ -7,7 +7,7 @@ namespace ElementDiscord.Overlay.Pictures;
 // All the pictures of one session. Game thread.
 internal sealed class ChatPictures : IChatPictures, IDisposable
 {
-  private const int Avatars = 64,
+  private const int Avatars = 128,
     // Discord lets one account into this many servers.
     Servers = 200;
 
@@ -32,6 +32,8 @@ internal sealed class ChatPictures : IChatPictures, IDisposable
     line.Avatar.Length == 0
       ? null
       : _avatars.Of("https://cdn.discordapp.com/avatars/" + line.AuthorId + "/" + line.Avatar + ".png?size=80");
+
+  public Texture Round(string address) => _avatars.Of(address);
 
   public Texture Icon(string address) => _icons.Of(address);
 

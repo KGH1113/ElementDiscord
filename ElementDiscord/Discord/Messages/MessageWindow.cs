@@ -128,6 +128,8 @@ internal sealed class MessageWindow
     // One with a link's preview alone does not speak of what is attached.
     if (update.Media != null && (update.Text != null || old.Media.Length == 0))
       next.Media = update.Media;
+    if (update.Cards != null)
+      next.Cards = update.Cards;
     if (update.Name != null)
       next.Name = update.Name;
     if (next.Blank && old.Note == ChatNote.Unreadable)
@@ -143,6 +145,7 @@ internal sealed class MessageWindow
       && next.Name == old.Name
       && next.Note == old.Note
       && ChatMedia.Same(next.Media, old.Media)
+      && ChatCard.Same(next.Cards, old.Cards)
     )
       return;
     _lines[at] = next;

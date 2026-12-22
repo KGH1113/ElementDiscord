@@ -68,7 +68,7 @@ internal sealed class ChatRowView
   // The picture hangs over the room the words leave at their start, so a message of one line is no taller for it
   // than Discord's: the row is as tall as the picture at least.
   private View Cozy(ItemSlot<ChatRow> row) =>
-    VStack(0, Side, If(() => row.Value.Starts && _element.Settings.ShowNames, () => Head(row)), Message(row), Media(row))
+    VStack(0, Side, If(() => row.Value.Starts && _element.Settings.ShowNames, () => Head(row)), Message(row), Media(row), Cards(row))
       .Padding(() => Before(_right, ChatMeasures.Indent(_element.Settings.FontSize, _element.Settings.ShowAvatars)))
       .Frame(
         minHeight: () =>
@@ -116,7 +116,7 @@ internal sealed class ChatRowView
 
   private View Message(ItemSlot<ChatRow> row) =>
     If(
-      () => row.Value.HasWords(_element.Settings.ShowPictures),
+      () => row.Value.HasWords(_element.Settings.ShowPictures, _element.Settings.ShowCards),
       () =>
         Lines(
           Edged(
@@ -127,6 +127,7 @@ internal sealed class ChatRowView
                 _element.Settings.TimeColor,
                 _element.Settings.MentionColor,
                 _element.Settings.ShowPictures,
+                _element.Settings.ShowCards,
                 _pictures.Value
               )
             )
@@ -140,7 +141,17 @@ internal sealed class ChatRowView
       () => MediaView.Body(_element, row, _pictures, _compact)
     );
 
-  private View Compact(ItemSlot<ChatRow> row) => VStack(0, Side, Run(row), Media(row));
+  private View Cards(ItemSlot<ChatRow> row) =>
+    If(
+      () => row.Value.HasCards && _element.Settings.ShowCards,
+      () =>
+      {
+        var cards = new CardView(_element, _heights, _pictures, _lines, _compact);
+        return VStack(0, Side, ForEach(() => CardSlot.Of(row.Value.Line), card => card.Index, card => cards.Body(card)));
+      }
+    );
+
+  private View Compact(ItemSlot<ChatRow> row) => VStack(0, Side, Run(row), Media(row), Cards(row));
 
   private View Run(ItemSlot<ChatRow> row) =>
     Lines(
@@ -155,6 +166,7 @@ internal sealed class ChatRowView
             ChatRowStyle.NameInk(row.Value.Line, _element.Settings),
             _element.Settings.MentionColor,
             _element.Settings.ShowPictures,
+            _element.Settings.ShowCards,
             _pictures.Value
           )
         )

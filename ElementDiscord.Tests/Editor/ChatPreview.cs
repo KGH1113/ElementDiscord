@@ -332,6 +332,20 @@ namespace Element.Editor
           Apply();
         Assert(Covers(PreviewBody(screen)).Length == 0, "A click uncovers it");
         Save("uncovered");
+        _connection.Changes.Enqueue(MessageChange.Page(channel.Id, WithCards(ko)));
+        for (int i = 0; i < 30; i++)
+          Apply();
+        Shows(L("유저 퇴장", "Member left"));
+        Save("cards");
+        ChatLine first = WithCards(ko)[0].Clone();
+        first.Id++;
+        first.Name = "ADOFAI bot";
+        first.AuthorId = "8";
+        first.Cards = new[] { first.Cards[0] };
+        _connection.Changes.Enqueue(MessageChange.Deleted(channel.Id, 900));
+        _connection.Changes.Enqueue(MessageChange.Created(channel.Id, first));
+        Apply();
+        Save("card");
         NamedItem decorated = _connection.Channels[4];
         _session.Choose(decorated);
         _connection.UnopenedVoice = true;
@@ -446,6 +460,49 @@ namespace Element.Editor
           Media(MediaKind.Picture, 200, 300, "c.png", true)
         ),
         Line("GIF", "", Media(MediaKind.Animation, 48, 32, "clip.gif"), Media(MediaKind.Picture, 100, 100, "gone.png")),
+      };
+    }
+
+    private static ChatLine[] WithCards(bool ko)
+    {
+      ChatMedia Media(int width, int height) =>
+        new() { Address = "https://media.discordapp.net/card.png?" + width + "x" + height, Width = width, Height = height };
+      string channel = ChatLine.MentionStart + (ko ? "#자유 통화방" : "#dorm") + ChatLine.MentionEnd;
+      const string icon = "https://images-ext-1.discordapp.net/icon.png";
+      return new[]
+      {
+        new ChatLine
+        {
+          Id = 900,
+          AuthorId = "7",
+          Name = "Log bot",
+          App = true,
+          Sent = new DateTime(2026, 1, 1, 20, 35, 0),
+          Cards = new[]
+          {
+            new ChatCard
+            {
+              Color = 0xDD5F53,
+              Author = "sky_11",
+              AuthorIcon = icon,
+              Title = ko ? "유저 퇴장" : "Member left voice channel",
+              Text = "sky_11 left " + channel,
+              Foot = "ID: 1234",
+              Time = DateTime.Today.AddHours(20.5),
+            },
+            new ChatCard
+            {
+              Color = 0x43E08C,
+              Title = ko ? "여러 줄과 필드" : "Lines and fields",
+              Text = "one\ntwo\nthree",
+              Fields = new[] { new ChatCardField { Name = "Level", Value = "20.5" } },
+              Thumbnail = Media(80, 80),
+              Image = Media(400, 120),
+              Foot = "sand",
+              FootIcon = icon,
+            },
+          },
+        },
       };
     }
 

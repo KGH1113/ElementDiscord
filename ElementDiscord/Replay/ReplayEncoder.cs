@@ -88,6 +88,8 @@ internal sealed class ReplayEncoder
     foreach (ChatMedia media in line.Media)
       if (media.Name.Length != 0)
         text += (text.Length == 0 ? "[" : " [") + media.Name + "]";
+    foreach (ChatCard card in line.Cards)
+      text = (text + " " + ChatEmoji.Unmark(card.Words)).Trim();
     return text.Length == 0 && line.Media.Length != 0 ? "[GIF]" : text;
   }
 }

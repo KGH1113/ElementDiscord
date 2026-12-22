@@ -38,6 +38,10 @@ internal readonly struct MediaTile : IEquatable<MediaTile>
     return tiles;
   }
 
+  /// <summary>A picture that stands by itself, or nothing.</summary>
+  [ElementUI.Pure]
+  public static MediaTile[] One(ChatMedia media) => media == null ? None : new[] { new MediaTile(0, 1, 0, media) };
+
   public bool Equals(MediaTile other) =>
     Index == other.Index && Count == other.Count && More == other.More && ReferenceEquals(Media, other.Media);
 

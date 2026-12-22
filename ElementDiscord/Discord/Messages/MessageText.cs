@@ -15,7 +15,7 @@ internal static class MessageText
   private static readonly Regex Token = new(
     @"<@!?(?<user>\d{5,20})>|<@&(?<role>\d{5,20})>|<#(?<channel>\d{5,20})>|<a?:(?<emoji>\w{1,32}):(?<emojiId>\d{5,20})>"
       + @"|<t:(?<time>-?\d{1,12})(:[a-zA-Z])?>|(?<all>@everyone|@here)|\|\|(?<spoiler>.+?)\|\|"
-      + @"|(?<link>https?://[^\s<>]+)|(?<style>\*{1,3}|__|~~|`{1,3})",
+      + @"|\[(?<label>[^\]\n]{1,200})\]\(<?https?://[^\s)]+\)|(?<link>https?://[^\s<>]+)|(?<style>\*{1,3}|__|~~|`{1,3})",
     RegexOptions.CultureInvariant | RegexOptions.Singleline,
     TimeSpan.FromMilliseconds(50)
   );
@@ -23,7 +23,7 @@ internal static class MessageText
   private static readonly char[] Spaces = { ' ', '\n', '\t' };
 
   // Null when the object says nothing about its content.
-  public static string Read(JObject message, string selfId, int max, out bool mentioned)
+  public static string Read(JObject message, string selfId, IReadOnlyDictionary<string, string> channels, int max, out bool mentioned)
   {
     mentioned = message["mention_everyone"] is JValue { Type: JTokenType.Boolean } all && (bool)all;
     if (message["content"] is not JValue { Type: JTokenType.String } content)
@@ -32,13 +32,49 @@ internal static class MessageText
     mentioned |= selfId.Length != 0 && names.ContainsKey(selfId);
     string source = OnlyPicture(message, (string)content) ? "" : (string)content;
     var words = new StringBuilder();
+    Write(words, source, names, channels, selfId, ref mentioned);
+    Extras(words, message);
+    return Cut(words.ToString().Trim(), max);
+  }
+
+  // A card's words, which keep their lines; what marks a heading, a quote or small print at a line's start goes.
+  public static string Lines(string source, JObject message, IReadOnlyDictionary<string, string> channels, int max)
+  {
+    if (source.Length == 0)
+      return "";
+    Dictionary<string, string> names = Mentions(message["mentions"]);
+    var all = new StringBuilder();
+    var words = new StringBuilder();
+    bool mentioned = false;
+    foreach (string line in source.Split('\n'))
+    {
+      words.Clear();
+      Write(words, line.TrimStart('#', '>', ' ', '\r'), names, channels, "", ref mentioned);
+      string clean = words.ToString().Trim();
+      // No more than one empty line, and none at the start.
+      if (clean.Length == 0 && (all.Length < 2 || all[all.Length - 2] == '\n'))
+        continue;
+      all.Append(clean).Append('\n');
+    }
+    return Cut(all.ToString().Trim(), max);
+  }
+
+  private static void Write(
+    StringBuilder words,
+    string source,
+    Dictionary<string, string> names,
+    IReadOnlyDictionary<string, string> channels,
+    string selfId,
+    ref bool mentioned
+  )
+  {
     try
     {
       int from = 0;
       foreach (Match match in Token.Matches(source))
       {
         Plain(words, source.Substring(from, match.Index - from));
-        Special(words, match, names, selfId, ref mentioned);
+        Special(words, match, names, channels, selfId, ref mentioned);
         from = match.Index + match.Length;
       }
       Plain(words, source.Substring(from));
@@ -48,14 +84,13 @@ internal static class MessageText
       words.Clear();
       Plain(words, source);
     }
-    Extras(words, message);
-    return Cut(words.ToString().Trim(), max);
   }
 
   private static void Special(
     StringBuilder words,
     Match match,
     Dictionary<string, string> names,
+    IReadOnlyDictionary<string, string> channels,
     string selfId,
     ref bool mentioned
   )
@@ -70,7 +105,10 @@ internal static class MessageText
     else if (groups["role"].Success)
       Mention(words, "@role");
     else if (groups["channel"].Success)
-      Mention(words, "#channel");
+      Mention(
+        words,
+        "#" + (channels != null && channels.TryGetValue(groups["channel"].Value, out string channel) ? channel : "channel")
+      );
     else if (groups["all"].Success)
       Mention(words, groups["all"].Value);
     else if (groups["emoji"].Success)
@@ -80,6 +118,8 @@ internal static class MessageText
     // Covered for good: nobody can click it open over a game.
     else if (groups["spoiler"].Success)
       words.Append('■', Math.Min(6, groups["spoiler"].Length));
+    else if (groups["label"].Success)
+      Plain(words, groups["label"].Value);
     else if (groups["link"].Success)
       Plain(words, groups["link"].Value);
   }
@@ -143,21 +183,13 @@ internal static class MessageText
       && MediaReader.Embed(embed) != null;
   }
 
-  // What is no picture, by name; and without any words, what a poll asks or an app's card says.
+  // What is no picture, by name; and without any words, what a poll asks.
   private static void Extras(StringBuilder words, JObject message)
   {
     Names(words, message["attachments"], "filename", item => MediaReader.Attachment(item) == null);
     Names(words, message["sticker_items"], "name", item => MediaReader.Sticker(item) == null);
     if (words.Length == 0)
       Plain(words, MessageReader.Text((message["poll"] as JObject)?["question"], "text"));
-    if (words.Length != 0 || message["embeds"] is not JArray { Count: > 0 } embeds || embeds[0] is not JObject card)
-      return;
-    if (MediaReader.IsOnlyPicture(card))
-      return;
-    Plain(words, MessageReader.Text(card, "title"));
-    if (words.Length != 0)
-      words.Append(' ');
-    Plain(words, MessageReader.Text(card, "description"));
   }
 
   private static void Names(StringBuilder words, JToken list, string field, Func<JObject, bool> wanted)

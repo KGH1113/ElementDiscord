@@ -60,6 +60,9 @@ public sealed class ChatSettings
   /// <summary>Pictures, GIFs, stickers and what stands for a video. Off, a message of nothing else has only its name.</summary>
   public bool ShowPictures = true;
 
+  /// <summary>The framed cards apps write and links unfold into. Off, a message of nothing else has their words in one line.</summary>
+  public bool ShowCards = true;
+
   /// <summary>How tall one may be.</summary>
   public float PictureHeight = 160;
 

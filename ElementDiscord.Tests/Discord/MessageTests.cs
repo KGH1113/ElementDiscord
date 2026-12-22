@@ -16,6 +16,7 @@ internal static class MessageTests
   {
     Reading();
     Media();
+    Cards();
     Window();
     Console.WriteLine("PASS  Message text, mentions, edits, deletions and pages");
   }
@@ -60,7 +61,8 @@ internal static class MessageTests
     Check(Text("") == "Which?", "A poll");
     message.Remove("poll");
     message["embeds"] = new JArray(new JObject { ["type"] = "rich", ["title"] = "Build", ["description"] = "done" });
-    Check(Text("") == "Build done", "An app's card");
+    line = MessageReader.Read(message, "");
+    Check(line.Text == "" && line.Cards.Single().Words == "Build done", "An app's card");
     message.Remove("embeds");
     Check(Text(new string('x', 1990) + " <@100000000000000001> " + new string('y', 90)).Length <= 2001, "Long text is cut");
 
@@ -175,6 +177,49 @@ internal static class MessageTests
     );
     gif = MessageReader.Read(message, "");
     Check(gif.Text == "[Wave]" && gif.Media.Single().Name == "Hi", "Stickers");
+  }
+
+  private static void Cards()
+  {
+    JObject message = FakeDiscord.Message(6, "");
+    JObject Picture(string name) =>
+      new() { ["proxy_url"] = "https://images-ext-1.discordapp.net/external/x/https/a.b/" + name, ["width"] = 100, ["height"] = 50 };
+    message["embeds"] = new JArray(
+      new JObject
+      {
+        ["type"] = "rich",
+        ["color"] = 0xDD5F53,
+        ["title"] = "Member **left**",
+        ["description"] = "## Log\n\n\n**sky** left <#400000000000000002>\n[page](https://a.b/c) <#5000000000>",
+        ["author"] = new JObject { ["name"] = "sky", ["proxy_icon_url"] = "https://images-ext-1.discordapp.net/external/x/i.webp" },
+        ["footer"] = new JObject { ["text"] = "ID: 1" },
+        ["timestamp"] = "2026-12-22T11:35:00.000Z",
+        ["fields"] = new JArray(new JObject { ["name"] = "When", ["value"] = "now", ["inline"] = true }, 5),
+        ["thumbnail"] = Picture("t.png"),
+        ["image"] = Picture("i.png"),
+      },
+      new JObject { ["type"] = "rich", ["description"] = "second", ["color"] = 0xFFFFFF, ["thumbnail"] = Picture("t.png") },
+      new JObject { ["type"] = "video", ["title"] = "Clip", ["provider"] = new JObject { ["name"] = "YouTube" }, ["thumbnail"] = Picture("v.jpg") },
+      new JObject { ["type"] = "image", ["thumbnail"] = Picture("bare.png") }
+    );
+    var channels = new System.Collections.Generic.Dictionary<string, string> { ["400000000000000002"] = "dorm" };
+    ChatLine line = MessageReader.Read(message, "", channels);
+    Check(line.Cards.Length == 3 && line.Media.Length == 1 && line.Text == "", "Cards, and a bare picture beside them");
+    ChatCard card = line.Cards[0];
+    Check(card.Color == 0xDD5F53 && card.Title == "Member left" && card.Author == "sky" && card.Foot == "ID: 1", "Its parts");
+    Check(card.Text == "Log\n\nsky left " + M("#dorm") + "\npage " + M("#channel"), "Lines, a channel by name, a link by its label: " + card.Text);
+    Check(card.AuthorIcon.Contains("format=png") && card.FootIcon == "" && card.Time.ToUniversalTime().Hour == 11, "Icon and time");
+    Check(card.Fields.Single().Value == "now" && card.Image != null && card.Thumbnail != null, "Fields and pictures");
+    Check(line.Cards[1].Color == -1 && line.Cards[1].Image == null && line.Cards[1].Thumbnail != null, "A small picture stays small");
+    Check(line.Cards[2].Author == "YouTube" && line.Cards[2].Image.Kind == MediaKind.Video && line.Cards[2].Thumbnail == null, "A video's card");
+    Check(ChatCard.Same(line.Cards, MessageReader.Read(message, "", channels).Cards), "Read again, the same");
+    message["embeds"][0]["title"] = "Other";
+    Check(!ChatCard.Same(line.Cards, MessageReader.Read(message, "", channels).Cards), "Changed");
+    message["embeds"][0]["footer"] = 7;
+    message["embeds"][0]["author"] = new JArray();
+    message["embeds"][0]["fields"] = "x";
+    message["embeds"][0]["color"] = "red";
+    Check(MessageReader.Read(message, "").Cards.Length == 3, "Odd parts are dropped");
   }
 
   private static ChatLine Line(ulong id, string text = "t") =>

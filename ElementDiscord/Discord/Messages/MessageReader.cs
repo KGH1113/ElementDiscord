@@ -23,13 +23,14 @@ internal static class MessageReader
     ForwardReference = 1;
 
   // A message to show, or null for a notice of Discord's own: someone joined, a call, a pin.
-  public static ChatLine Read(JToken data, string selfId)
+  public static ChatLine Read(JToken data, string selfId, IReadOnlyDictionary<string, string> channels = null)
   {
-    ChatLine line = ReadUpdate(data, selfId);
+    ChatLine line = ReadUpdate(data, selfId, channels);
     if (line == null || line.Name == null)
       return null;
     line.Text ??= "";
     line.Media ??= ChatMedia.None;
+    line.Cards ??= ChatCard.None;
     // Nothing a person wrote goes missing without a trace.
     if (line.Blank && Number(data, "type") is Plain or Reply or Command or MenuCommand)
       line.Note = ChatNote.Unreadable;
@@ -37,17 +38,22 @@ internal static class MessageReader
   }
 
   // What an update says: null text, pictures or name where it says nothing. Null without an ID.
-  public static ChatLine ReadUpdate(JToken data, string selfId)
+  public static ChatLine ReadUpdate(
+    JToken data,
+    string selfId,
+    IReadOnlyDictionary<string, string> channels = null
+  )
   {
     if (data is not JObject message || !TryId(message, out ulong id))
       return null;
     var author = message["author"] as JObject;
-    string text = MessageText.Read(message, selfId, MaxText, out bool mentioned);
+    string text = MessageText.Read(message, selfId, channels, MaxText, out bool mentioned);
     var line = new ChatLine
     {
       Id = id,
       Text = text,
       Media = MediaReader.Read(message),
+      Cards = CardReader.Read(message, channels),
       PictureToCome =
         text is { Length: > 0 } && message["embeds"] is not JArray { Count: > 0 } && MediaReader.PictureToCome(Text(message, "content")),
       Note = Forwarded(message) ? ChatNote.Forwarded : ChatNote.None,
@@ -72,13 +78,17 @@ internal static class MessageReader
   }
 
   // A channel's messages, oldest first whatever order they came in. Null when Discord gave none.
-  public static ChatLine[] ReadPage(JToken messages, string selfId)
+  public static ChatLine[] ReadPage(
+    JToken messages,
+    string selfId,
+    IReadOnlyDictionary<string, string> channels = null
+  )
   {
     if (messages is not JArray array)
       return null;
     var lines = new List<ChatLine>();
     foreach (JToken message in array)
-      if (Read(message, selfId) is { } line)
+      if (Read(message, selfId, channels) is { } line)
         lines.Add(line);
     lines.Sort((a, b) => a.Id.CompareTo(b.Id));
     return lines.ToArray();
