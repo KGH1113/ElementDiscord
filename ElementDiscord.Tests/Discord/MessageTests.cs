@@ -103,12 +103,19 @@ internal static class MessageTests
     );
     Check(media.Length == 4 && MessageReader.Read(message, "").Text == "look [e.txt]", "Pictures beside files");
     Check(
-      media[0].Address == "https://media.discordapp.net/attachments/1/2/a.png?ex=a&is=b&hm=c&width=400&height=300",
+      media[0].Address == "https://media.discordapp.net/attachments/1/2/a.png?ex=a&is=b&hm=c&format=png&width=400&height=300",
       "As large as it is drawn: " + media[0].Address
     );
     Check(media[1].Spoiler && media[1].Address.EndsWith("hm=c&format=png&width=100&height=50"), "WebP as PNG, a flagged spoiler");
     Check(media[2].Kind == MediaKind.Video && media[2].Address.Contains("format=png"), "A video's still picture");
     Check(media[3].Kind == MediaKind.Animation && media[3].Spoiler && !media[0].Spoiler, "A GIF, a spoiler by its name");
+    Check(
+      !media[3].Address.Contains("format=") && media[3].Others.Single().Contains("_d.gif?ex=a&is=b&hm=c&format=png"),
+      "A GIF as it is, and a still picture of it when it cannot be had"
+    );
+    media = Read(File("image.png", "image/webp", 800, 600), File("photo.jpg", "image/jpeg", 800, 600));
+    Check(media[0].Address.Contains("image.png?ex=a&is=b&hm=c&format=png"), "A pasted picture: WebP inside, whatever its name");
+    Check(media[1].Address.Contains("photo.jpg?ex=a&is=b&hm=c&format=jpeg"), "A photo stays small");
 
     message["attachments"] = new JArray();
     message["content"] = "https://tenor.com/view/cat-gif-1";

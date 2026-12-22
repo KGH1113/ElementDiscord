@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ElementDiscord.Overlay.Pictures;
@@ -6,6 +7,19 @@ namespace ElementDiscord.Overlay.Pictures;
 // Makes a picture smaller by averaging what falls into each new pixel. Any thread.
 internal static class PixelScale
 {
+  // A texture's smaller levels: each half the one before it, the last a single pixel.
+  public static IEnumerable<Color32[]> Smaller(Color32[] pixels, int width, int height)
+  {
+    while (width > 1 || height > 1)
+    {
+      int toWidth = Math.Max(1, width / 2),
+        toHeight = Math.Max(1, height / 2);
+      pixels = Down(pixels, width, height, toWidth, toHeight);
+      (width, height) = (toWidth, toHeight);
+      yield return pixels;
+    }
+  }
+
   public static Color32[] Down(Color32[] source, int width, int height, int toWidth, int toHeight)
   {
     var result = new Color32[toWidth * toHeight];

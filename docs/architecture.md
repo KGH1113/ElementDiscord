@@ -68,6 +68,11 @@ units (800 by 400 for each picture), so a new picture needs new marks.
 
 - `PictureHosts` is the list of servers that may be asked. A stranger's address is never fetched, only Discord's copy of it.
 - `ChatPictures` fetches what a view asks for. `MediaShelf` keeps only the pictures of the messages an element can show.
+- A file's name does not tell its format: Discord's app turns pasted PNGs into WebP before it sends them and keeps the name
+  `image.png`. Its proxy hands over what is inside unless told otherwise, so `MediaReader` always asks for a format Unity reads.
+- `PictureDecoder` fills a texture's smaller levels itself. Unity's own (`Apply(true)`) stayed gray on a Windows PC, which
+  looks like fog over every picture drawn smaller than it is.
+- `PictureDownloads` writes to the log why a picture did not come: once a reason, never the address.
 - Discord's picker sends GIFs as an MP4 and a still WebP (Klipy) or by a name a GIF can be told from (Tenor).
   `VideoClip` plays the first with Unity's player, `GifClip` the second. `MediaShelf` keeps the newest six moving.
 - A message that is only such a link waits up to four seconds for its picture in `MessageWindow`, so the address never flashes.

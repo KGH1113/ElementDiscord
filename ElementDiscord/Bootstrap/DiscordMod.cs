@@ -36,7 +36,7 @@ internal sealed class DiscordMod
         Application.OpenURL
       );
       CurrentChat.Session = _session;
-      _pictures = new ChatPictures(new PictureDownloads());
+      _pictures = new ChatPictures(new PictureDownloads(_warn));
       CurrentPictures.Pictures = _pictures;
     }
     _placement ??= OverlayPlacement.Watch(placed => _session?.PlacementChanged(placed));

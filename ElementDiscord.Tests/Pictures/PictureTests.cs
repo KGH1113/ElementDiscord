@@ -1,10 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using ElementDiscord.Chat;
 using ElementDiscord.Discord.Pictures;
 using ElementDiscord.Overlay.Pictures;
+using ElementDiscord.Tests.Support;
 using UnityEngine;
 using static ElementDiscord.Tests.Support.Asserts;
 
@@ -17,11 +24,13 @@ internal static class PictureTests
     Letters();
     Emoji();
     Hosts();
+    Levels();
+    Trouble();
     Gif();
     // Any other GIF against what ffmpeg makes of it, by hand: <gif>:<its frames as raw RGBA>.
     if (Environment.GetEnvironmentVariable("ELEMENT_DISCORD_GIF")?.Split(':') is { Length: 2 } pair)
       Same(File.ReadAllBytes(pair[0]), File.ReadAllBytes(pair[1]));
-    Console.WriteLine("PASS  Plain letters, emoji, trusted hosts and GIFs");
+    Console.WriteLine("PASS  Plain letters, emoji, trusted hosts, smaller levels, what went wrong and GIFs");
   }
 
   private static void Letters()
@@ -91,6 +100,73 @@ internal static class PictureTests
       }
     )
       Check(!PictureHosts.Trusted(bad), bad);
+  }
+
+  // Every level down to a single pixel, each made of the picture: what is clear gives its color to none of them.
+  private static void Levels()
+  {
+    var orange = new Color32(240, 150, 80, 255);
+    foreach (var (width, height) in new[] { (80, 80), (400, 300), (5, 3), (1, 7), (1, 1) })
+    {
+      Color32[][] levels = PixelScale.Smaller(Enumerable.Repeat(orange, width * height).ToArray(), width, height).ToArray();
+      int side = Math.Max(width, height);
+      Check(levels.Length == (int)Math.Log2(side), width + "x" + height + ": " + levels.Length + " levels");
+      for (int i = 0; i < levels.Length; i++)
+        Check(
+          levels[i].Length == Math.Max(1, width >> (i + 1)) * Math.Max(1, height >> (i + 1)) && levels[i].All(pixel => Is(pixel, orange)),
+          width + "x" + height + ", level " + (i + 1)
+        );
+    }
+    Color32[] half = Enumerable.Range(0, 64).Select(i => i % 8 < 4 ? orange : new Color32(0, 0, 0, 0)).ToArray();
+    Color32[][] small = PixelScale.Smaller(half, 8, 8).ToArray();
+    Check(Is(small[0][0], orange) && small[0][3].a == 0, "Half a picture");
+    Check(small[2].Length == 1 && small[2][0].a is 127 or 128 && small[2][0].r == orange.r, "And all of it in one pixel");
+  }
+
+  private static bool Is(Color32 a, Color32 b) => (a.r, a.g, a.b, a.a) == (b.r, b.g, b.b, b.a);
+
+  // The log says why a picture stays away: once a reason, and never which one, since its address tells who writes where.
+  private static void Trouble()
+  {
+    var log = new List<string>();
+    var answers = new Answers();
+    using var pictures = new PictureDownloads(answers, log.Add);
+    byte[] Fetch(string name, bool trusted = true)
+    {
+      string address = (trusted ? "https://media.discordapp.net/" : "https://evil.example/") + name;
+      pictures.Request(address);
+      string came = null;
+      byte[] data = null;
+      Waiting.Until(() => pictures.TryTake(out came, out data), name);
+      Check(came == address, "Its own answer");
+      return data;
+    }
+    Check(Fetch("good.png")?.Length == 3 && log.Count == 0, "Nothing to say of a good one");
+    Check(Fetch("gone.png") == null && log.Single().Contains("404"), "Refused: " + string.Join("|", log));
+    Check(Fetch("gone.png") == null && log.Count == 1, "Once a reason");
+    Check(Fetch("image.webp") != null && log.Count == 2 && log[1].Contains("image/webp"), "Nothing Unity reads: " + log[^1]);
+    Check(Fetch("throws.png") == null && log.Count == 3 && log[2].Contains(nameof(IOException)), "No answer: " + log[^1]);
+    Check(Fetch("x.png", trusted: false) == null && log.Count == 4 && answers.Asked == 5, "Never asked");
+    Check(!log.Any(line => line.Contains("://") || line.Contains(".png")), "No address: " + string.Join("|", log));
+  }
+
+  private sealed class Answers : HttpMessageHandler
+  {
+    public int Asked;
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+    {
+      Interlocked.Increment(ref Asked);
+      string name = request.RequestUri.AbsolutePath;
+      if (name.Contains("throws"))
+        throw new HttpRequestException("No", new IOException("No route"));
+      var answer = new HttpResponseMessage(name.Contains("gone") ? HttpStatusCode.NotFound : HttpStatusCode.OK)
+      {
+        Content = new ByteArrayContent(new byte[] { 1, 2, 3 }),
+      };
+      answer.Content.Headers.ContentType = new MediaTypeHeaderValue(name.EndsWith("webp") ? "image/webp" : "image/png");
+      return Task.FromResult(answer);
+    }
   }
 
   private static byte[] Resource(string name)

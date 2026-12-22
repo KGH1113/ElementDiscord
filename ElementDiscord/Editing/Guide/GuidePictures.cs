@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using ElementDiscord.Overlay.Pictures;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -26,14 +27,7 @@ internal sealed class GuidePictures : IDisposable
       return null;
     using var bytes = new MemoryStream();
     stream.CopyTo(bytes);
-    var texture = new Texture2D(2, 2, TextureFormat.RGB24, true)
-    {
-      hideFlags = HideFlags.HideAndDontSave,
-      wrapMode = TextureWrapMode.Clamp,
-      filterMode = FilterMode.Trilinear,
-    };
-    texture.LoadImage(bytes.ToArray(), true);
-    return _made[name] = texture;
+    return _made[name] = PictureDecoder.Whole(bytes.ToArray(), int.MaxValue);
   }
 
   public void Dispose()

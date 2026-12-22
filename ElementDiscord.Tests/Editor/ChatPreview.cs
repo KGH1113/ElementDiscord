@@ -31,6 +31,7 @@ using Unity.Profiling;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
 using Color = UnityEngine.Color;
 
 namespace Element.Editor
@@ -52,6 +53,7 @@ namespace Element.Editor
       ElementUI.Runtime.ErrorReported += RecordUiError;
       SpoilerClicks.Pressed = () => null;
       InstalledDiscord();
+      PictureLevels();
       GuidePictures.Source = name =>
         File.OpenRead(
           Path.Combine(Environment.GetEnvironmentVariable("ELEMENT_DISCORD_PICTURES"), name + ".jpg")
@@ -92,6 +94,34 @@ namespace Element.Editor
         return;
       }
       Assert(false, "Discord greeted an app that does not exist");
+    }
+
+    // What the graphics card holds, level by level: one nobody filled is gray. Then what a large picture costs a frame.
+    private static void PictureLevels()
+    {
+      const int width = 400,
+        height = 300;
+      var orange = new Color32(240, 150, 80, 255);
+      Color32[] pixels = Enumerable.Repeat(orange, width * height).ToArray();
+      Texture2D texture = PictureDecoder.From(pixels, width, height);
+      Assert(texture.mipmapCount == 9, "Every level: " + texture.mipmapCount);
+      for (int level = 0; level < texture.mipmapCount; level++)
+      {
+        AsyncGPUReadbackRequest held = AsyncGPUReadback.Request(texture, level);
+        held.WaitForCompletion();
+        Assert(!held.hasError && held.GetData<Color32>().All(pixel => pixel.Equals(orange)), "Level " + level);
+      }
+      UnityEngine.Object.DestroyImmediate(texture);
+      var times = new double[41];
+      for (int i = 0; i < times.Length; i++)
+      {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        texture = PictureDecoder.From(pixels, width, height);
+        times[i] = clock.Elapsed.TotalMilliseconds;
+        UnityEngine.Object.DestroyImmediate(texture);
+      }
+      Array.Sort(times);
+      Debug.Log("ELEMENT_DISCORD_PICTURE " + times[20].ToString("0.00") + " ms to upload " + width + "x" + height);
     }
 
     private static void ChatScreen(SystemLanguage language, string name)

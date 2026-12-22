@@ -132,7 +132,7 @@ internal static class MediaReader
 
   // A small round one; empty for none.
   public static string Icon(string address) =>
-    address.StartsWith("https://", StringComparison.Ordinal) ? Sized(address, 64, 64, MediaKind.Video) : "";
+    address.StartsWith("https://", StringComparison.Ordinal) ? Sized(address, 64, 64, MediaKind.Picture) : "";
 
   // A GIF from a site that keeps them. It comes as a short video and a still picture, hardly ever as a GIF.
   private static ChatMedia Moving(JObject item, JObject picture)
@@ -182,22 +182,27 @@ internal static class MediaReader
     {
       Kind = kind,
       Address = Sized(address, width, height, kind),
+      // A GIF too large to fetch still has a picture.
+      Others = kind == MediaKind.Animation ? new[] { Sized(address, width, height, MediaKind.Picture) } : Array.Empty<string>(),
       Width = width,
       Height = height,
     };
   }
 
-  // Discord's proxy makes a picture smaller, and gives one still picture of a video.
+  // Discord's proxy makes a picture smaller, and gives one still picture of a video or GIF. For any of these it is told
+  // the format, which a name does not tell: Discord's app turns pasted PNGs into WebP and leaves them ".png".
   private static string Sized(string address, int width, int height, MediaKind kind)
   {
     double scale = Math.Min(1, Math.Min(MostWide / (double)width, MostTall / (double)height));
     int wide = Math.Max(1, (int)Math.Round(width * scale)),
       tall = Math.Max(1, (int)Math.Round(height * scale));
-    // A PNG for whatever Unity cannot read itself.
-    bool readable = kind == MediaKind.Animation || PathExtension(address) is "png" or "jpg" or "jpeg";
+    string format =
+      kind == MediaKind.Animation ? ""
+      : PathExtension(address) is "jpg" or "jpeg" ? "format=jpeg&"
+      : "format=png&";
     return address
       + (address.IndexOf('?') < 0 ? "?" : address.EndsWith("&") || address.EndsWith("?") ? "" : "&")
-      + (readable && kind != MediaKind.Video ? "" : "format=png&")
+      + format
       + "width="
       + wide.ToString(CultureInfo.InvariantCulture)
       + "&height="
