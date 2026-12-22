@@ -1,4 +1,12 @@
-# 연결과 꾸미기
+# 설치와 사용법
+
+## 설치
+
+Discord 데스크톱 앱과 [Element](https://github.com/KGH1113/Element) 2.0.2 이상이 필요합니다.
+
+1. `ElementDiscord.zip`의 `ElementDiscord` 폴더를 얼불춤의 `Mods`에 넣습니다.
+2. 게임에서 **왼쪽 Ctrl + F9 → 오버레이 → 요소 추가 → 기타 → Discord 채팅**을 선택합니다.
+3. **Discord 연결**을 누르고 화면에 나오는 순서를 따라 하세요. 처음 한 번만 내 Discord 앱을 만들고, 다음부터는 로그인만 하면 됩니다.
 
 ## 내 Discord 앱 만들기
 
@@ -68,3 +76,7 @@
 | `./scripts/run.sh ui-check` | 별도 Unity 프로젝트에서 한국어·영어 화면을 그려 `build/ElementDiscord-preview/`에 저장 |
 | `./scripts/run.sh package` | 테스트 후 `build/ElementDiscord.zip` 생성과 검증 |
 | `./scripts/run.sh install` | 검증한 두 파일을 `Mods/ElementDiscord`에 설치 |
+
+## 출처
+
+기본 이모지 그림은 [Twemoji](https://github.com/jdecked/twemoji)(CC BY 4.0)입니다.
