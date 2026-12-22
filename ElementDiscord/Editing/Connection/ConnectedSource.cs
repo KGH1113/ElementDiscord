@@ -1,4 +1,5 @@
 using ElementDiscord.Chat;
+using ElementDiscord.Overlay.Look;
 using ElementKit;
 using ElementUI;
 using static ElementUI.UI;
@@ -13,6 +14,7 @@ internal static class ConnectedSource
     Polled<ConnectionState> status = session.State;
     Polled<string> channel = session.Channel;
     Polled<bool> chat = session.HasChat;
+    Polled<int> pictures = session.Pictures;
     State<bool> open = new(false);
     return HStack(
       8,
@@ -24,7 +26,7 @@ internal static class ConnectedSource
               Button(
                   HStack(
                     9,
-                    Text(() => text.Channel(channel.Value)).Font(Font.Caption.Sized(13)).LineLimit(1),
+                    Text(() => ChatWords.Name(text.Channel(channel.Value), pictures.Value)).RichText().Font(Font.Caption.Sized(13)).LineLimit(1),
                     ChatChrome.OpensMark()
                   ),
                   () => open.Value = !open.Value

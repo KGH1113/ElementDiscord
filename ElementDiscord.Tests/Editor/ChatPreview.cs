@@ -332,6 +332,21 @@ namespace Element.Editor
           Apply();
         Assert(Covers(PreviewBody(screen)).Length == 0, "A click uncovers it");
         Save("uncovered");
+        NamedItem decorated = _connection.Channels[4];
+        _session.Choose(decorated);
+        _connection.Changes.Enqueue(MessageChange.Page(decorated.Id, rich));
+        for (int i = 0; i < 12; i++)
+          Apply();
+        string[] words = Words((RectTransform)workspace.transform);
+        Assert(
+          words.Count(word => word.Contains("gif-방") && word.Contains("<sprite")) >= 3 && !words.Any(word => word.Contains("🔒")),
+          "Emoji in a channel's name are pictures: " + string.Join(" / ", words)
+        );
+        Save("emoji-name");
+        _session.Choose(channel);
+        _connection.Changes.Enqueue(MessageChange.Page(channel.Id, rich));
+        for (int i = 0; i < 6; i++)
+          Apply();
         Press(ButtonWith("# " + channel.Name));
         Apply();
         Save("switch");
@@ -517,11 +532,11 @@ namespace Element.Editor
       public NamedItem[] Servers { get; } =
       {
         new(Home, "Element", "https://cdn.discordapp.com/icons/1/a.png"),
-        new("300000000000000002", "얼불춤 커뮤니티"),
+        new("300000000000000002", "📢 얼불춤 커뮤니티"),
         new("300000000000000003", "A server with quite a long name to cut"),
       };
       public NamedItem[] Channels { get; } =
-        new[] { "일반", "공지사항", "stream-chat", "off-topic", "음성 채팅방" }
+        new[] { "일반", "공지사항", "stream-chat", "off-topic", "🔒┃gif-방" }
           .Select((name, i) => new NamedItem("40000000000000000" + (i + 1), name, voice: i == 4))
           .ToArray();
 

@@ -10,19 +10,19 @@ namespace ElementDiscord.Overlay.Body;
 internal static class ChannelHeader
 {
   // The channel stands at the side the messages do, and its server beside it.
-  public static View Body(ElementContext<ChatSettings> e, Polled<string> channel, Polled<string> server, bool right)
+  public static View Body(ElementContext<ChatSettings> e, Polled<string> channel, Polled<string> server, Polled<int> pictures, bool right)
   {
     View name = HStack(
         0,
         Edged(e, Text("#").LineLimit(1).Foreground(() => e.Settings.TimeColor)),
-        Edged(e, Text(() => channel.Value).LineLimit(1).Foreground(() => e.Settings.NameColor))
+        Edged(e, Text(() => ChatWords.Name(channel.Value, pictures.Value)).RichText().LineLimit(1).Foreground(() => e.Settings.NameColor))
           .Padding(() => new Insets(0, ChatMeasures.Between(e.Settings.FontSize), 0, 0))
       )
       .LayoutPriority(1);
     View home = If(
       () => e.Settings.ShowServer && server.Value.Length > 0,
       () =>
-        Edged(e, Text(() => server.Value).LineLimit(1).Foreground(() => e.Settings.TimeColor))
+        Edged(e, Text(() => ChatWords.Name(server.Value, pictures.Value)).RichText().LineLimit(1).Foreground(() => e.Settings.TimeColor))
           .Font(() => ElementUI.Font.Custom(e.Settings.Font, ChatMeasures.SmallSize(e.Settings.FontSize)))
           .Padding(() => Beside(right, ChatMeasures.Between(e.Settings.FontSize) * 1.5f))
     );

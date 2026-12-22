@@ -76,10 +76,11 @@ internal static class ChannelList
     Polled<NamedItem[]> channels = session.Channels;
     Polled<string> server = session.Server;
     Polled<string> chosen = session.ChannelId;
+    Polled<int> pictures = session.Pictures;
     return VStack(
       0,
       HAlignment.Leading,
-      Head(Text(() => NameOf(servers.Value, server.Value))),
+      Head(Text(() => ChatWords.Name(NameOf(servers.Value, server.Value), pictures.Value)).RichText()),
       ZStack(
           Alignment.TopLeading,
           ScrollView(
@@ -93,6 +94,7 @@ internal static class ChannelList
                     Channel(
                       item,
                       chosen,
+                      pictures,
                       () =>
                       {
                         commands.Choose(item.Value);
@@ -133,7 +135,8 @@ internal static class ChannelList
       HStack(
         10,
         Icon(item, picked, pictures),
-        Text(() => item.Value.Name)
+        Text(() => ChatWords.Name(item.Value.Name, pictures.Value))
+          .RichText()
           .Font(Font.Caption.Sized(13))
           .LineLimit(1)
           .Foreground(() => picked.Value == item.Value.Id ? Colors.Foreground : Colors.Muted)
@@ -163,7 +166,7 @@ internal static class ChannelList
       )
       .Frame(width: IconSide, height: IconSide);
 
-  private static View Channel(ItemSlot<NamedItem> item, Polled<string> picked, Action choose) =>
+  private static View Channel(ItemSlot<NamedItem> item, Polled<string> picked, Polled<int> pictures, Action choose) =>
     Row(
       HStack(
         8,
@@ -173,7 +176,8 @@ internal static class ChannelList
             () => Text("#").Font(Font.Caption.Sized(16)).Foreground(Colors.Muted).LineLimit(1)
           )
           .Frame(width: 16),
-        Text(() => item.Value.Name)
+        Text(() => ChatWords.Name(item.Value.Name, pictures.Value))
+          .RichText()
           .Font(Font.Caption.Sized(14))
           .LineLimit(1)
           .Foreground(() => picked.Value == item.Value.Id ? Colors.Accent : Colors.Foreground)

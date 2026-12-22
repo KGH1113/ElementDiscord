@@ -29,7 +29,7 @@ internal static class ChatWords
     return Words.ToString();
   }
 
-  /// <summary>A name with the emoji people put in it.</summary>
+  /// <summary>A person's, channel's or server's name with the emoji people put in it, for rich text.</summary>
   public static string Name(string name, int pictures)
   {
     Words.Clear();

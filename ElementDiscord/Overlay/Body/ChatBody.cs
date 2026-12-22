@@ -78,7 +78,7 @@ internal static class ChatBody
     return VStack(
         0,
         HAlignment.Leading,
-        If(() => e.Settings.ShowChannel && channel.Value.Length > 0, () => Switch(() => e.Settings.Align == 1, right => ChannelHeader.Body(e, channel, server, right)))
+        If(() => e.Settings.ShowChannel && channel.Value.Length > 0, () => Switch(() => e.Settings.Align == 1, right => ChannelHeader.Body(e, channel, server, pictures, right)))
           .OnGeometryChange(frame => header.Value = frame.Height),
         // How a row is built depends on these; everything else follows the settings in place.
         Switch(
