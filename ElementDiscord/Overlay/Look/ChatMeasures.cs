@@ -1,3 +1,4 @@
+using ElementDiscord.Chat;
 using ElementDiscord.Overlay.Feed;
 using ElementUI;
 using UnityEngine;
@@ -54,10 +55,45 @@ internal static class ChatMeasures
 
   public static Insets TagPadding(float size) => new(Em(size, .1f), Em(size, .28f));
 
+  public static Insets MarkPadding(float size) => new(Em(size, .15f), Em(size, .5f));
+
   /// <summary>Around a row that mentions the player, and every other row, so marking one moves nothing.</summary>
   public static Insets RowPadding(float size) => new(Em(size, .12f), Em(size, .4f));
 
   public static float MarkWidth(float size) => Mathf.Max(2, Em(size, .13f));
+
+  /// <summary>Between two pictures, and between them and the words above.</summary>
+  public static float MediaGap(float size) => Mathf.Max(2, Em(size, .25f));
+
+  public const float MediaCorner = 6;
+
+  /// <summary>How tall a picture may be.</summary>
+  public static float MediaHeight(float height) => Kept(height, 160, 40, 600);
+
+  /// <summary>The room a message's words and pictures have beside each other's edge.</summary>
+  public static float Content(float width, float size, bool panel, bool avatars, bool compact) =>
+    Mathf.Max(
+      40,
+      Width(width) - 2 * Pad(size, panel) * .5f - 2 * Em(size, .4f) - (compact ? 0 : Indent(size, avatars))
+    );
+
+  /// <summary>One picture keeps its shape; several stand side by side as squares.</summary>
+  public static Vector2 Tile(MediaTile tile, float room, float height, float size)
+  {
+    height = MediaHeight(height);
+    if (tile.Count > 1)
+    {
+      float side = Mathf.Floor(Mathf.Min(height, (room - (tile.Count - 1) * MediaGap(size)) / tile.Count));
+      return new Vector2(side, side);
+    }
+    ChatMedia media = tile.Media;
+    if (media == null || media.Width <= 0 || media.Height <= 0)
+      return Vector2.zero;
+    // Never larger than it is, but for the tiny ones, which players could not see.
+    float scale = Mathf.Min(room / media.Width, height / media.Height);
+    scale = Mathf.Min(scale, Mathf.Max(1, 48f / Mathf.Max(media.Width, media.Height)));
+    return new Vector2(Mathf.Max(8, Mathf.Round(media.Width * scale)), Mathf.Max(8, Mathf.Round(media.Height * scale)));
+  }
 
   /// <summary>
   /// The most a message of <paramref name="lines"/> lines is tall, from one and two lines as measured in the

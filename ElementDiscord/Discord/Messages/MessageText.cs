@@ -8,17 +8,19 @@ using Newtonsoft.Json.Linq;
 
 namespace ElementDiscord.Discord.Messages;
 
-// A message as one run of plain words: mentions by name between ChatLine's marks, custom emoji and attachments by
-// their names, spoilers covered, and the marks of bold, italic and the like taken off.
+// A message as one run of plain words: mentions by name and emoji by key between ChatLine's marks, files that are no
+// pictures by their names, spoilers covered, and the marks of bold, italic and the like taken off.
 internal static class MessageText
 {
   private static readonly Regex Token = new(
-    @"<@!?(?<user>\d{5,20})>|<@&(?<role>\d{5,20})>|<#(?<channel>\d{5,20})>|<a?:(?<emoji>\w{1,32}):\d{5,20}>"
+    @"<@!?(?<user>\d{5,20})>|<@&(?<role>\d{5,20})>|<#(?<channel>\d{5,20})>|<a?:(?<emoji>\w{1,32}):(?<emojiId>\d{5,20})>"
       + @"|<t:(?<time>-?\d{1,12})(:[a-zA-Z])?>|(?<all>@everyone|@here)|\|\|(?<spoiler>.+?)\|\|"
       + @"|(?<link>https?://[^\s<>]+)|(?<style>\*{1,3}|__|~~|`{1,3})",
     RegexOptions.CultureInvariant | RegexOptions.Singleline,
     TimeSpan.FromMilliseconds(50)
   );
+
+  private static readonly char[] Spaces = { ' ', '\n', '\t' };
 
   // Null when the object says nothing about its content.
   public static string Read(JObject message, string selfId, int max, out bool mentioned)
@@ -28,7 +30,7 @@ internal static class MessageText
       return null;
     Dictionary<string, string> names = Mentions(message["mentions"]);
     mentioned |= selfId.Length != 0 && names.ContainsKey(selfId);
-    string source = (string)content;
+    string source = OnlyPicture(message, (string)content) ? "" : (string)content;
     var words = new StringBuilder();
     try
     {
@@ -72,7 +74,7 @@ internal static class MessageText
     else if (groups["all"].Success)
       Mention(words, groups["all"].Value);
     else if (groups["emoji"].Success)
-      words.Append(':').Append(groups["emoji"].Value).Append(':');
+      words.Append(ChatEmoji.Server(groups["emojiId"].Value, groups["emoji"].Value));
     else if (groups["time"].Success)
       words.Append(Time(groups["time"].Value));
     // Covered for good: nobody can click it open over a game.
@@ -90,7 +92,7 @@ internal static class MessageText
   {
     if (part.Length == 0)
       return;
-    string clean = ChatText.Clean(part, part.Length);
+    string clean = ChatEmoji.Mark(ChatText.Clean(part, part.Length));
     if (char.IsWhiteSpace(part[0]) && (words.Length == 0 || words[words.Length - 1] != ' '))
       words.Append(' ');
     words.Append(clean);
@@ -130,31 +132,59 @@ internal static class MessageText
       : DateTimeOffset.FromUnixTimeSeconds(value).LocalDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
   }
 
-  // Pictures, files and stickers by name, and an embed's title when there are no words.
-  private static void Extras(StringBuilder words, JObject message)
+  private static bool OnlyPicture(JObject message, string content)
   {
-    Names(words, message["attachments"], "filename");
-    Names(words, message["sticker_items"], "name");
-    if (words.Length == 0)
-      Names(words, message["embeds"], "title");
+    content = content.Trim();
+    return content.StartsWith("http", StringComparison.Ordinal)
+      && content.IndexOfAny(Spaces) < 0
+      && message["embeds"] is JArray { Count: 1 } embeds
+      && embeds[0] is JObject embed
+      && MediaReader.IsOnlyPicture(embed)
+      && MediaReader.Embed(embed) != null;
   }
 
-  private static void Names(StringBuilder words, JToken list, string field)
+  // What is no picture, by name; and without any words, what a poll asks or an app's card says.
+  private static void Extras(StringBuilder words, JObject message)
+  {
+    Names(words, message["attachments"], "filename", item => MediaReader.Attachment(item) == null);
+    Names(words, message["sticker_items"], "name", item => MediaReader.Sticker(item) == null);
+    if (words.Length == 0)
+      Plain(words, MessageReader.Text((message["poll"] as JObject)?["question"], "text"));
+    if (words.Length != 0 || message["embeds"] is not JArray { Count: > 0 } embeds || embeds[0] is not JObject card)
+      return;
+    if (MediaReader.IsOnlyPicture(card))
+      return;
+    Plain(words, MessageReader.Text(card, "title"));
+    if (words.Length != 0)
+      words.Append(' ');
+    Plain(words, MessageReader.Text(card, "description"));
+  }
+
+  private static void Names(StringBuilder words, JToken list, string field, Func<JObject, bool> wanted)
   {
     if (list is not JArray array)
       return;
     foreach (JToken item in array)
-      if (ChatText.Clean(MessageReader.Text(item, field), 60) is { Length: > 0 } name)
+      if (
+        item is JObject entry
+        && wanted(entry)
+        && ChatText.Clean(MessageReader.Text(entry, field), 60) is { Length: > 0 } name
+      )
         words.Append(words.Length == 0 ? "[" : " [").Append(name).Append(']');
   }
 
-  // Never through a pair of surrogates, and never leaving a mention open.
+  // An emoji counts as one letter and is never cut through, nor is a pair of surrogates; no mention is left open.
   private static string Cut(string text, int max)
   {
-    if (text.Length <= max)
+    int at = 0;
+    for (int count = 0; at < text.Length && count < max; count++)
+    {
+      int end = text[at] == ChatLine.EmojiStart ? text.IndexOf(ChatLine.EmojiEnd, at) : -1;
+      at = end >= 0 ? end + 1 : at + (char.IsHighSurrogate(text[at]) && at + 1 < text.Length ? 2 : 1);
+    }
+    if (at >= text.Length)
       return text;
-    int end = char.IsHighSurrogate(text[max - 1]) ? max - 1 : max;
-    text = text.Substring(0, end);
+    text = text.Substring(0, at);
     return text.LastIndexOf(ChatLine.MentionStart) > text.LastIndexOf(ChatLine.MentionEnd)
       ? text + ChatLine.MentionEnd
       : text;

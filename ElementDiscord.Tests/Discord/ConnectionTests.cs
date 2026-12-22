@@ -75,10 +75,21 @@ internal static class ConnectionTests
     Check(Next(connection) is { What: MessageChange.Change.Deleted, Id: 21 }, "Deleted");
     discord.Ping();
     Until(() => discord.Pongs == 1, "a pong");
+    // Discord first gave what it held; by now it has fetched what came since.
+    discord.History = new JArray(FakeDiscord.Message(13, "third"), FakeDiscord.Message(12, "second"));
+    page = Next(connection);
+    Check(page.What == MessageChange.Change.Page && page.Lines[^1].Text == "third", "The page is asked for again");
 
     Until(() => connection.Channels != null, "the channels beside the one being read, without asking");
     Check(connection.Server == "300000000000000001", "Its server");
-    Check(connection.Channels.Single().Name == "general", "Only channels with text");
+    Check(
+      connection.Channels.Select(c => c.Name + c.Voice).SequenceEqual(new[] { "generalFalse", "talkTrue" }),
+      "Channels with a chat, those inside voice channels last"
+    );
+    Check(
+      connection.Servers.Single().Icon == "https://cdn.discordapp.com/icons/300000000000000001/a_0f.png?size=64",
+      "A server's picture as PNG"
+    );
 
     discord.Hangup();
     Until(() => connection.State == ConnectionState.Retrying, "noticing the break");

@@ -1,6 +1,7 @@
 using System;
 using ElementDiscord.Chat;
 using ElementDiscord.Overlay.Look;
+using ElementDiscord.Overlay.Pictures;
 using ElementKit;
 using ElementUI;
 using static ElementUI.UI;
@@ -43,6 +44,7 @@ internal static class ChannelList
   {
     Polled<NamedItem[]> servers = session.Servers;
     Polled<string> server = session.Server;
+    Polled<int> pictures = session.Pictures;
     return VStack(
         0,
         HAlignment.Leading,
@@ -51,7 +53,7 @@ internal static class ChannelList
             VStack(
                 2,
                 HAlignment.Leading,
-                ForEach(() => servers.Value, item => item.Id, item => Server(item, server, commands))
+                ForEach(() => servers.Value, item => item.Id, item => Server(item, server, pictures, commands))
               )
               .Padding(8)
           )
@@ -121,19 +123,16 @@ internal static class ChannelList
       Rectangle().Fill(ChatChrome.Hair).Frame(maxWidth: float.PositiveInfinity, height: 1)
     );
 
-  private static View Server(ItemSlot<NamedItem> item, Polled<string> picked, ConnectionCommands commands) =>
+  private static View Server(
+    ItemSlot<NamedItem> item,
+    Polled<string> picked,
+    Polled<int> pictures,
+    ConnectionCommands commands
+  ) =>
     Row(
       HStack(
         10,
-        ZStack(
-            RoundedRectangle(9)
-              .Fill(() => picked.Value == item.Value.Id ? ChatRowStyle.Blurple : ChatChrome.Raised),
-            Text(() => ChatRowStyle.Letter(item.Value.Name))
-              .Font(Font.Caption.Sized(13))
-              .Foreground(Letter)
-              .LineLimit(1)
-          )
-          .Frame(width: IconSide, height: IconSide),
+        Icon(item, picked, pictures),
         Text(() => item.Value.Name)
           .Font(Font.Caption.Sized(13))
           .LineLimit(1)
@@ -145,11 +144,35 @@ internal static class ChannelList
       () => commands.Browse(item.Value)
     );
 
+  // Its picture, or its first letter as Discord has it for a server without one.
+  private static View Icon(ItemSlot<NamedItem> item, Polled<string> picked, Polled<int> pictures) =>
+    If(
+        () => CurrentPictures.Icon(item.Value.Icon, pictures.Value) != null,
+        () =>
+          Image(() => CurrentPictures.Icon(item.Value.Icon, pictures.Value), ContentMode.Fill)
+            .Frame(width: IconSide, height: IconSide)
+            .ClipShape(RoundedRectangle(9)),
+        () =>
+          ZStack(
+            RoundedRectangle(9).Fill(() => picked.Value == item.Value.Id ? ChatRowStyle.Blurple : ChatChrome.Raised),
+            Text(() => ChatRowStyle.Letter(item.Value.Name))
+              .Font(Font.Caption.Sized(13))
+              .Foreground(Letter)
+              .LineLimit(1)
+          )
+      )
+      .Frame(width: IconSide, height: IconSide);
+
   private static View Channel(ItemSlot<NamedItem> item, Polled<string> picked, Action choose) =>
     Row(
       HStack(
         8,
-        Text("#").Font(Font.Caption.Sized(16)).Foreground(Colors.Muted).LineLimit(1),
+        If(
+            () => item.Value.Voice,
+            ChatChrome.SpeakerMark,
+            () => Text("#").Font(Font.Caption.Sized(16)).Foreground(Colors.Muted).LineLimit(1)
+          )
+          .Frame(width: 16),
         Text(() => item.Value.Name)
           .Font(Font.Caption.Sized(14))
           .LineLimit(1)

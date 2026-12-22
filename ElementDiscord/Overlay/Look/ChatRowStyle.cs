@@ -15,6 +15,11 @@ internal static class ChatRowStyle
   public static readonly Color MentionFill = new(.94f, .70f, .20f, .10f),
     MentionBar = new(.94f, .70f, .20f, 1f);
 
+  /// <summary>Where a picture is still to come, what covers a spoiler, and a mark on a picture.</summary>
+  public static readonly Color MediaRoom = new(.5f, .52f, .58f, .22f),
+    SpoilerFill = Rgb(0x1E1F22),
+    MarkFill = new(0, 0, 0, .62f);
+
   // The backgrounds of Discord's default pictures.
   private static readonly Color[] Defaults =
   {
@@ -32,11 +37,14 @@ internal static class ChatRowStyle
   /// <summary>The default picture's color, the one Discord gives this account.</summary>
   public static Color AvatarFill(ChatLine line) => Defaults[line?.Tint ?? 0];
 
-  /// <summary>What stands in a default picture: the first letter of the name.</summary>
-  public static string Letter(string name) =>
-    name.Length == 0 ? ""
-    : char.IsHighSurrogate(name[0]) && name.Length > 1 ? name.Substring(0, 2)
-    : name.Substring(0, 1).ToUpperInvariant();
+  /// <summary>What stands in a default picture: the first letter of the name, past any sign or emoji before it.</summary>
+  public static string Letter(string name)
+  {
+    foreach (char letter in name)
+      if (char.IsLetterOrDigit(letter))
+        return char.ToUpperInvariant(letter).ToString();
+    return name.Length == 0 || char.IsSurrogate(name[0]) ? "" : name.Substring(0, 1);
+  }
 
   /// <summary>How clear a row is: the topmost of a full element the faintest (<see cref="Feed.ChatRow.Dim"/>).</summary>
   public static float Opacity(int dim) =>

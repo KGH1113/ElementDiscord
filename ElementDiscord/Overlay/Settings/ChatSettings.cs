@@ -45,6 +45,14 @@ public sealed class ChatSettings
   /// <summary>Between two people's messages.</summary>
   public float Spacing = 12;
 
+  // ---- Pictures ----
+
+  /// <summary>Pictures, GIFs, stickers and what stands for a video. Off, a message of nothing else has only its name.</summary>
+  public bool ShowPictures = true;
+
+  /// <summary>How tall one may be.</summary>
+  public float PictureHeight = 160;
+
   // ---- Text ----
 
   /// <summary>A font of the overlay's; empty is the one players picked for the overlay.</summary>

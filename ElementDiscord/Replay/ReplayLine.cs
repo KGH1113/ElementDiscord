@@ -11,6 +11,9 @@ internal sealed class ReplayLine
   public int Color = -1;
   public bool App,
     Mentioned;
+
+  // A ChatNote.
+  public int Note;
   public long SentMs;
   public long AgeMs;
 }

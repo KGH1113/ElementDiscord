@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 using ElementDiscord.Chat;
-using ElementDiscord.Overlay.Avatars;
+using ElementDiscord.Overlay.Pictures;
 using ElementDiscord.Overlay.Body;
 using ElementDiscord.Overlay.Feed;
 using ElementDiscord.Overlay.Look;
@@ -18,6 +18,7 @@ internal static class OverlayTests
     Grouping();
     Words();
     Round();
+    Tiles();
     Previews();
     Looks();
     Console.WriteLine("PASS  Groups, hiding, words, pictures, previews and looks");
@@ -52,10 +53,36 @@ internal static class OverlayTests
   {
     var line = Line("a", 5);
     line.Text = "hi " + ChatLine.MentionStart + "@me" + ChatLine.MentionEnd + " <b>";
-    Check(ChatWords.Message(line, Color.white) == "hi <color=#FFFFFFFF>@me</color> ‹b›", "Only our tags");
+    Check(ChatWords.Message(line, true, Color.white, Color.white, true, 0) == "hi <color=#FFFFFFFF>@me</color> ‹b›", "Only our tags");
     Check(ChatWords.Time(line.Sent, true) == "오후 12:05" && ChatWords.Time(line.Sent, false) == "12:05 PM", "Noon");
     Check(ChatWords.Time(line.Sent.AddHours(-12), false) == "12:05 AM", "Midnight");
-    Check(ChatRowStyle.Letter("sky") == "S" && ChatRowStyle.Letter("") == "", "Letter");
+    string Said(string text, ChatNote note = ChatNote.None, ChatMedia[] media = null, bool shown = true) =>
+      ChatWords.Message(
+        new ChatLine { Text = text, Note = note, Media = media ?? ChatMedia.None },
+        false,
+        Color.white,
+        Color.white,
+        shown,
+        0
+      );
+    Check(Said("", ChatNote.Forwarded) == "<color=#FFFFFFFF>Forwarded message</color>", "A forward says so");
+    var one = new[] { new ChatMedia { Width = 10, Height = 10 } };
+    Check(Said("", media: one) == "" && Said("", media: one, shown: false).Contains("Picture"), "A picture that is not shown is named");
+    Check(Said("a" + ChatEmoji.Server("5", "ok") + ChatEmoji.Mark("😀")) == "a:ok:😀", "Emoji without a picture are words");
+    Check(ChatRowStyle.Letter("🌸 sky") == "S" && ChatRowStyle.Letter("sky") == "S" && ChatRowStyle.Letter("") == "", "Letter");
+  }
+
+  private static void Tiles()
+  {
+    var line = Line("a", 0);
+    line.Media = Enumerable.Range(0, 6).Select(_ => new ChatMedia { Width = 800, Height = 400 }).ToArray();
+    MediaTile[] tiles = MediaTile.Of(line);
+    Check(tiles.Length == 4 && tiles[3].More == 2 && tiles[0].More == 0, "Four at most, and how many more");
+    Vector2 side = ChatMeasures.Tile(tiles[0], 300, 160, 18);
+    Check(side.x == side.y && side.x * 4 <= 300, "Several are squares that fit");
+    line.Media = new[] { line.Media[0] };
+    Vector2 one = ChatMeasures.Tile(MediaTile.Of(line)[0], 300, 160, 18);
+    Check(one == new Vector2(300, 150), "One keeps its shape: " + one);
   }
 
   private static void Round()

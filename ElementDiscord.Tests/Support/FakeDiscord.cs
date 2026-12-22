@@ -21,7 +21,7 @@ internal sealed class FakeDiscord : IDisposable
   public readonly HashSet<string> GoodTokens = new() { "good" };
   public readonly List<string> Subscribed = new();
   public readonly HashSet<string> ForbiddenChannels = new();
-  public JArray History = new();
+  public volatile JArray History = new();
   public bool RefuseApp;
   public volatile bool Mute;
   public volatile int Sessions;
@@ -147,14 +147,18 @@ internal sealed class FakeDiscord : IDisposable
           Refuse(request, 4009, "Invalid token");
         break;
       case "GET_GUILDS":
-        Reply(request, new JObject { ["guilds"] = new JArray(Named("300000000000000001", "Home")) });
+        JObject home = Named("300000000000000001", "Home");
+        home["icon_url"] = "https://cdn.discordapp.com/icons/300000000000000001/a_0f.webp?size=128";
+        Reply(request, new JObject { ["guilds"] = new JArray(home) });
         break;
       case "GET_CHANNELS":
         JObject text = Named("400000000000000001", "general"),
-          voice = Named("400000000000000002", "talk");
+          voice = Named("400000000000000002", "talk"),
+          category = Named("400000000000000003", "Category");
         text["type"] = 0;
         voice["type"] = 2;
-        Reply(request, new JObject { ["channels"] = new JArray(text, voice) });
+        category["type"] = 4;
+        Reply(request, new JObject { ["channels"] = new JArray(category, voice, text) });
         break;
       case "SUBSCRIBE" when ForbiddenChannels.Contains(channel):
         Refuse(request, 4005, "Invalid channel");

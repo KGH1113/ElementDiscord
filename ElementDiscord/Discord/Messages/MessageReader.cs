@@ -12,16 +12,31 @@ internal static class MessageReader
   private const int MaxName = 40,
     MaxText = 600;
 
-  // A message with something to show, or null: a join notice, a call, a message this app may not read.
+  // Kinds of message that people and apps write: plain, a reply, and an app's answers to a command.
+  private const int Plain = 0,
+    Reply = 19,
+    Command = 20,
+    MenuCommand = 23;
+
+  // Discord leaves out what a forwarded message says; a mark on it and on what it refers to is all there is.
+  private const int HasSnapshot = 1 << 14,
+    ForwardReference = 1;
+
+  // A message to show, or null for a notice of Discord's own: someone joined, a call, a pin.
   public static ChatLine Read(JToken data, string selfId)
   {
     ChatLine line = ReadUpdate(data, selfId);
-    if (line == null || line.Name == null || string.IsNullOrEmpty(line.Text))
+    if (line == null || line.Name == null)
       return null;
-    return line;
+    line.Text ??= "";
+    line.Media ??= ChatMedia.None;
+    // Nothing a person wrote goes missing without a trace.
+    if (line.Blank && Number(data, "type") is Plain or Reply or Command or MenuCommand)
+      line.Note = ChatNote.Unreadable;
+    return line.Blank ? null : line;
   }
 
-  // What an update says: null text or name where it says nothing. Null without an ID.
+  // What an update says: null text, pictures or name where it says nothing. Null without an ID.
   public static ChatLine ReadUpdate(JToken data, string selfId)
   {
     if (data is not JObject message || !TryId(message, out ulong id))
@@ -32,6 +47,8 @@ internal static class MessageReader
     {
       Id = id,
       Text = text,
+      Media = MediaReader.Read(message),
+      Note = Forwarded(message) ? ChatNote.Forwarded : ChatNote.None,
       Mentioned = mentioned,
       Name = null,
       Sent = Sent(message, id),
@@ -67,6 +84,16 @@ internal static class MessageReader
 
   internal static string Text(JToken data, string name) =>
     (data as JObject)?[name] is JValue { Type: JTokenType.String } value ? (string)value : "";
+
+  private static bool Forwarded(JObject message) =>
+    (Number(message, "flags") & HasSnapshot) != 0 || Number(message["message_reference"], "type") == ForwardReference;
+
+  // 0 for none, as for a plain message's type.
+  private static int Number(JToken data, string name) =>
+    (data as JObject)?[name] is JValue { Type: JTokenType.Integer } value
+    && (long)value is >= int.MinValue and <= int.MaxValue and var number
+      ? (int)number
+      : 0;
 
   // The name in the server, else the display name, else the account's.
   private static string Name(JObject message, JObject author)

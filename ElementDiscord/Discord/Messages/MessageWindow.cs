@@ -73,27 +73,42 @@ internal sealed class MessageWindow
     Changed = true;
   }
 
-  // Discord also sends an update when a link's preview is ready, which changes no word.
+  // Discord also sends an update when a link's preview is ready, which brings its picture or changes nothing.
   private void Update(ChatLine update)
   {
     int at = Find(update.Id);
-    if (at < 0 || update.Text == null)
+    if (at < 0)
       return;
     ChatLine old = _lines[at];
-    if (update.Text == old.Text && (update.Name == null || update.Name == old.Name))
+    // Lines are never changed once shown: this one takes the old one's place.
+    ChatLine next = old.Clone();
+    if (update.Text != null)
+    {
+      next.Text = update.Text;
+      next.Mentioned = update.Mentioned;
+      // Only a whole message says whether it still is one that cannot be read.
+      next.Note = update.Note;
+    }
+    // One with a link's preview alone does not speak of what is attached.
+    if (update.Media != null && (update.Text != null || old.Media.Length == 0))
+      next.Media = update.Media;
+    if (update.Name != null)
+      next.Name = update.Name;
+    if (next.Blank && old.Note == ChatNote.Unreadable)
       return;
-    if (update.Text.Length == 0)
+    if (next.Blank)
     {
       _lines.RemoveAt(at);
       Changed = true;
       return;
     }
-    // Lines are never changed once shown: this one takes the old one's place.
-    ChatLine next = old.Clone();
-    next.Text = update.Text;
-    next.Mentioned = update.Mentioned;
-    if (update.Name != null)
-      next.Name = update.Name;
+    if (
+      next.Text == old.Text
+      && next.Name == old.Name
+      && next.Note == old.Note
+      && ChatMedia.Same(next.Media, old.Media)
+    )
+      return;
     _lines[at] = next;
     Changed = true;
   }

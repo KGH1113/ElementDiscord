@@ -108,7 +108,8 @@ internal sealed class ReplayPlayer
       // Stands in for the account: groups its messages and picks its default picture.
       AuthorId = Math.Max(0, Math.Min(ChatLine.Tints - 1, saved.Tint)).ToString(),
       Name = ChatText.Clean(saved.Name, 40),
-      Text = ChatText.CleanMessage(saved.Text, 640),
+      Text = ChatEmoji.Mark(ChatText.CleanMessage(saved.Text, 1300)),
+      Note = saved.Note is > 0 and <= (int)ChatNote.Unreadable ? (ChatNote)saved.Note : ChatNote.None,
       Color = saved.Color is >= 0 and <= 0xFFFFFF ? saved.Color : -1,
       App = saved.App,
       Mentioned = saved.Mentioned,

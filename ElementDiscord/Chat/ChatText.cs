@@ -33,7 +33,11 @@ internal static class ChatText
       char c = source[i];
       if (char.IsHighSurrogate(c) && i + 1 < count && char.IsLowSurrogate(source[i + 1]))
       {
-        changed?.Append(c).Append(source[i + 1]);
+        char plain = i + 2 < count && source[i + 2] == '\uFE0F' ? '\0' : FancyLetters.Plain(c, source[i + 1]);
+        if (plain != '\0')
+          (changed ??= new StringBuilder(count).Append(source, 0, i)).Append(plain);
+        else
+          changed?.Append(c).Append(source[i + 1]);
         i++;
         continue;
       }
@@ -46,7 +50,8 @@ internal static class ChatText
         >= '\uE000' and <= '\uF8FF' => ' ', // private use: ChatLine's mention marks
         '\u2028' or '\u2029' or '\u200B' or '\u200E' or '\u200F' or '\uFEFF' => ' ',
         >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069' => ' ',
-        _ => char.IsControl(c) || char.IsSurrogate(c) ? ' ' : c,
+        _ when char.IsControl(c) || char.IsSurrogate(c) => ' ',
+        _ => FancyLetters.Plain(c) is not '\0' and var plain ? plain : c,
       };
       if (safe != c && changed == null)
         changed = new StringBuilder(count).Append(source, 0, i);

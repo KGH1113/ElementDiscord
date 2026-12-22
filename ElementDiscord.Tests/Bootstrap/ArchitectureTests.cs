@@ -21,7 +21,7 @@ internal static class ArchitectureTests
     ["Discord/Ipc"] = new[] { "Chat" },
     ["Discord/Auth"] = new[] { "Chat", "Discord/DiscordFailure" },
     ["Discord/Messages"] = new[] { "Chat" },
-    ["Discord/Avatars"] = new[] { "Chat" },
+    ["Discord/Pictures"] = new[] { "Chat" },
     ["Discord/Client"] = new[] { "Chat", "Discord" },
     ["Discord/DiscordFailure.cs"] = new[] { "Chat" },
     ["Session"] = new[] { "Chat", "Discord/Auth", "Discord/Client", "Discord/Messages" },

@@ -1,4 +1,4 @@
-using ElementDiscord.Overlay.Avatars;
+using ElementDiscord.Overlay.Pictures;
 using ElementDiscord.Overlay.Feed;
 using ElementDiscord.Overlay.Look;
 using ElementDiscord.Overlay.Settings;
@@ -16,8 +16,8 @@ internal static class AvatarView
   public static View Body(ElementContext<ChatSettings> e, ItemSlot<ChatRow> row, Polled<int> pictures) =>
     ZStack(
         If(
-          () => CurrentAvatars.Of(row.Value.Line, pictures.Value) != null,
-          () => Image(() => CurrentAvatars.Of(row.Value.Line, pictures.Value), ContentMode.Fill),
+          () => CurrentPictures.Avatar(row.Value.Line, pictures.Value) != null,
+          () => Image(() => CurrentPictures.Avatar(row.Value.Line, pictures.Value), ContentMode.Fill),
           () =>
             ZStack(
               Circle().Fill(() => ChatRowStyle.AvatarFill(row.Value.Line)),

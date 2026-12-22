@@ -41,6 +41,13 @@ internal readonly struct ChatRow : IEquatable<ChatRow>
 
   public string Name => Line?.Name ?? "";
 
+  /// <summary>Whether there is anything to write: words, a kind of message to name, or pictures that do not show.</summary>
+  [ElementUI.Pure]
+  public bool HasWords(bool pictures) =>
+    Line != null && (Line.Text.Length != 0 || Line.Note != ChatNote.None || (HasMedia && !pictures));
+
+  public bool HasMedia => Line != null && Line.Media.Length != 0;
+
   public bool App => Line?.App == true;
 
   public bool Mentioned => Line?.Mentioned == true;

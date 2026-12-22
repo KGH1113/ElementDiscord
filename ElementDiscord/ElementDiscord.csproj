@@ -16,6 +16,11 @@
     <Reference Include="Newtonsoft.Json" HintPath="$(AdofaiManaged)/Newtonsoft.Json.dll" Private="false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(AdofaiManaged)/UnityEngine.CoreModule.dll" Private="false" />
     <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(AdofaiManaged)/UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="$(AdofaiManaged)/Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" HintPath="$(AdofaiManaged)/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="UnityEngine.UIModule" HintPath="$(AdofaiManaged)/UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(AdofaiManaged)/UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="UnityEngine.TextCoreFontEngineModule" HintPath="$(AdofaiManaged)/UnityEngine.TextCoreFontEngineModule.dll" Private="false" />
     <Reference Include="UnityEngine.IMGUIModule" HintPath="$(AdofaiManaged)/UnityEngine.IMGUIModule.dll" Private="false" />
   </ItemGroup>
   <Target Name="CheckSharedLibraries" AfterTargets="Build">

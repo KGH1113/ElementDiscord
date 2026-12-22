@@ -1,4 +1,4 @@
-using ElementDiscord.Overlay.Avatars;
+using ElementDiscord.Overlay.Pictures;
 using ElementDiscord.Overlay.Feed;
 using ElementDiscord.Overlay.Look;
 using ElementDiscord.Overlay.Settings;
@@ -26,7 +26,7 @@ internal static class ChatBody
   {
     ChatPoll poll = new(stage);
     Polled<ChatShown> shown = e.Poll(() => poll.Read(e.Settings, e.IsPreview, e.Korean));
-    Polled<int> pictures = e.Poll(() => CurrentAvatars.Revision);
+    Polled<int> pictures = e.Poll(() => CurrentPictures.Revision);
     Polled<string> channel = e.Poll(() => ChannelOf(e.IsPreview, e.Korean));
     ChatLineHeights heights = new();
     return If(

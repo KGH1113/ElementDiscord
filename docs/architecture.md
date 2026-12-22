@@ -10,15 +10,15 @@ because the Unity preview copies the sources flat.
 | --- | --- | --- |
 | `Main.cs` | UMM's entry | `Bootstrap` |
 | `Bootstrap/` | `DiscordMod` (composition root), `ChatPreferences`, `OverlayPlacement` | everything it connects |
-| `Chat/` | lines, connection state, text filter, `IAvatarSource` | no other folder |
+| `Chat/` | lines, connection state, text filter, emoji, media, `IPictureSource` | no other folder |
 | `Discord/Ipc/` | the local pipe, its frames, RPC commands and events | `Chat` |
 | `Discord/Auth/` | the player's app, PKCE, the loopback listener, tokens | `Chat`, `DiscordFailure` |
 | `Discord/Messages/` | reading message objects, the window of newest messages | `Chat` |
-| `Discord/Avatars/` | downloading pictures | `Chat` |
+| `Discord/Pictures/` | downloading pictures, and from where | `Chat` |
 | `Discord/Client/` | the worker that keeps one app connected | `Chat`, `Discord` |
 | `Replay/` | chat in TUFReplay's replays, as in ElementChat | `Chat`, `Session`'s `IChatReplay` |
 | `Session/` | what is shown now and what is remembered | `Chat`, `Discord/Auth`, `Client`, `Messages` |
-| `Overlay/` | the element: `Settings`, `Look`, `Feed`, `Avatars`, `Body` | `Chat`, `Session` |
+| `Overlay/` | the element: `Settings`, `Look`, `Feed`, `Pictures`, `Body` | `Chat`, `Session` |
 | `Editing/` | the editing screen and toolbar | `Chat`, `Session`, `Overlay`, `DiscordApp` |
 
 `Overlay/ChatElement` alone also knows `Editing`. `ArchitectureTests` holds this table against the sources;
@@ -50,7 +50,21 @@ units (800 by 400 for each picture), so a new picture needs new marks.
 - `ChannelReader` subscribes to MESSAGE_CREATE, MESSAGE_UPDATE and MESSAGE_DELETE before it asks for the
   channel's page, and does so again after each reconnect, so nothing falls between. `MessageWindow` drops
   repeats and does not bring deleted messages back.
+- Discord answers GET_CHANNEL with the messages it already holds and only then fetches the newest, so `ChannelReader`
+  asks again a moment later. For a voice channel it fetches nothing.
+- A forwarded message comes without its words or pictures. `MessageReader` marks it (`ChatNote`); a message a person
+  sent that holds nothing readable is marked too, so none goes missing silently.
 - `messages.read` and `rpc` are limited by Discord for apps it has not approved. The app's owner uses their own.
+
+## Pictures
+
+- `PictureHosts` is the list of servers that may be asked. A stranger's address is never fetched, only Discord's copy of it.
+- `ChatPictures` fetches what a view asks for. `MediaShelf` keeps only the pictures of the messages an element can show.
+- Emoji are sprites in one sheet (`EmojiSheet`): an emoji has a cell before its picture comes, so words do not move.
+  Keys stand between marks in `ChatLine.Text` (`ChatEmoji`).
+- `GifFile` unpacks beside the game thread within a budget of pixels. `GifClip` uploads a frame at a time and then only
+  copies on the graphics card.
+- Element's overlay takes no clicks. `SpoilerClicks` compares the pointer with each cover instead.
 
 ## Replays
 

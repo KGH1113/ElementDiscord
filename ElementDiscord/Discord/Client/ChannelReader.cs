@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using ElementDiscord.Chat;
 using ElementDiscord.Discord.Ipc;
 using ElementDiscord.Discord.Messages;
@@ -15,7 +16,11 @@ internal sealed class ChannelReader
     Deleted = "MESSAGE_DELETE";
   private static readonly string[] Events = { Created, Updated, Deleted };
 
+  private static readonly int[] AgainMs = { 1500, 6000 };
+
   private readonly Action<MessageChange> _changed;
+  private readonly Stopwatch _sinceOpened = new();
+  private int _asked;
   private string _selfId = "";
 
   // Empty while nothing is read.
@@ -38,8 +43,32 @@ internal sealed class ChannelReader
     JToken data = rpc.Command("GET_CHANNEL", Of(channel));
     Name = ChatText.Clean(MessageReader.Text(data, "name"), 100);
     Server = MessageReader.Text(data, "guild_id");
+    Page(data);
+    _asked = 0;
+    _sinceOpened.Restart();
+  }
+
+  // Discord answers at once with the messages it happens to hold, however old, and only then fetches the newest
+  // for itself. So the page is asked for again once they should have come.
+  public void Refresh(RpcClient rpc)
+  {
+    if (Channel.Length == 0 || _asked == AgainMs.Length || _sinceOpened.ElapsedMilliseconds < AgainMs[_asked])
+      return;
+    _asked++;
+    try
+    {
+      Page(rpc.Command("GET_CHANNEL", Of(Channel)));
+    }
+    catch (RpcError error) when (!error.Closed)
+    {
+      // What has come so far stays, and new messages still come by themselves.
+    }
+  }
+
+  private void Page(JToken data)
+  {
     if (MessageReader.ReadPage((data as JObject)?["messages"], _selfId) is { } page)
-      _changed(MessageChange.Page(channel, page));
+      _changed(MessageChange.Page(Channel, page));
   }
 
   public void Close(RpcClient rpc)

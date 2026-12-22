@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using ElementDiscord.Chat;
 using ElementDiscord.Discord.Auth;
@@ -21,9 +22,11 @@ internal sealed class DiscordConnection : IDiscordConnection
   // More than a stalled game could need; past it the oldest go first.
   private const int QueueLimit = 2000;
 
-  // Kinds of channel that hold a chat: text and announcements.
+  // Kinds of channel that hold a chat: text and announcements, and the one inside a voice channel or a stage.
   private const int TextChannel = 0,
-    NewsChannel = 5;
+    VoiceChannel = 2,
+    NewsChannel = 5,
+    StageChannel = 13;
 
   private readonly string _clientId;
   private readonly Func<IIpcPipe> _dial;
@@ -160,7 +163,7 @@ internal sealed class DiscordConnection : IDiscordConnection
     using var rpc = new RpcClient(pipe, _reader.Handle, () => _stop);
     rpc.Handshake(_clientId);
     Authenticate(rpc);
-    _servers = Items(rpc.Command("GET_GUILDS"), "guilds", _ => true);
+    _servers = Items(rpc.Command("GET_GUILDS"), "guilds", ReadServer);
     _reader.Close(rpc);
     _channels = null;
     // Someone choosing for the first time sees channels at once.
@@ -179,6 +182,7 @@ internal sealed class DiscordConnection : IDiscordConnection
       string server = _wantedServer;
       if (server.Length != 0 && _channels?.Server != server)
         _channels = new ServerChannels(server, ListChannels(rpc, server));
+      _reader.Refresh(rpc);
       rpc.Pump();
     }
   }
@@ -250,15 +254,13 @@ internal sealed class DiscordConnection : IDiscordConnection
     }
   }
 
+  // Voice channels last, as Discord has them.
   private NamedItem[] ListChannels(RpcClient rpc, string server)
   {
     try
     {
-      return Items(
-        rpc.Command("GET_CHANNELS", new JObject { ["guild_id"] = server }),
-        "channels",
-        item => item["type"] is JValue { Type: JTokenType.Integer } type && (int)type is TextChannel or NewsChannel
-      );
+      JToken data = rpc.Command("GET_CHANNELS", new JObject { ["guild_id"] = server });
+      return Items(data, "channels", ReadChannel).OrderBy(channel => channel.Voice).ToArray();
     }
     catch (RpcError error) when (!error.Closed)
     {
@@ -267,13 +269,34 @@ internal sealed class DiscordConnection : IDiscordConnection
     }
   }
 
-  private static NamedItem[] Items(JToken data, string list, Func<JObject, bool> wanted)
+  // Null for a channel without a chat.
+  private static NamedItem ReadChannel(JObject item, string id, string name)
+  {
+    if (item["type"] is not JValue { Type: JTokenType.Integer } type)
+      return null;
+    return (long)type switch
+    {
+      TextChannel or NewsChannel => new NamedItem(id, name),
+      VoiceChannel or StageChannel => new NamedItem(id, name, voice: true),
+      _ => null,
+    };
+  }
+
+  private static NamedItem ReadServer(JObject item, string id, string name) =>
+    new(id, name, ServerIcon.Address(MessageReader.Text(item, "icon_url")));
+
+  private static NamedItem[] Items(JToken data, string list, Func<JObject, string, string, NamedItem> read)
   {
     var found = new List<NamedItem>();
     if ((data as JObject)?[list] is JArray items)
       foreach (JToken item in items)
-        if (item is JObject entry && DiscordApp.IsId(MessageReader.Text(entry, "id")) && wanted(entry))
-          found.Add(new NamedItem(MessageReader.Text(entry, "id"), ChatText.Clean(MessageReader.Text(entry, "name"), 100)));
+        if (
+          item is JObject entry
+          && MessageReader.Text(entry, "id") is var id
+          && DiscordApp.IsId(id)
+          && read(entry, id, ChatText.Clean(MessageReader.Text(entry, "name"), 100)) is { } made
+        )
+          found.Add(made);
     return found.ToArray();
   }
 

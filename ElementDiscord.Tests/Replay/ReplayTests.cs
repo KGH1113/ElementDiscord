@@ -55,6 +55,15 @@ internal static class ReplayTests
     recorder.Publish(next = next.Concat(Enumerable.Range(30, 20).Select(i => Line((ulong)i))).ToArray(), 0);
     Check(Texts(run.Player.Display) == Texts(next.TakeLast(ChatLine.Capacity).ToArray()), "As many as an element shows");
 
+    ChatLine sent = Line(60, "a" + ChatEmoji.Server("123456789", "wave") + ChatEmoji.Mark("😀"));
+    sent.Media = new[] { new ChatMedia { Address = "https://media.discordapp.net/attachments/1/2/cat.png", Name = "cat.png" } };
+    ChatLine passed = Line(61, "");
+    passed.Note = ChatNote.Forwarded;
+    recorder.Publish(next = next.Concat(new[] { sent, passed }).ToArray(), 0);
+    ChatLine[] kept = run.Player.Display;
+    Check(kept[^2].Text == "a:wave:" + ChatEmoji.Mark("😀") + " [cat.png]" && kept[^2].Media.Length == 0, "Pictures by name");
+    Check(kept[^1].Note == ChatNote.Forwarded, "A forwarded message is still one");
+
     recorder.Enabled = false;
     Check(run.Player.Display.Length == 0, "Turning it off ends the recorded chat");
     Untrusted();

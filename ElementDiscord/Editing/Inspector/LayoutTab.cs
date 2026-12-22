@@ -23,6 +23,9 @@ internal static class LayoutTab
       Stepper(vm.L("메시지당 최대 줄 수", "Lines per message"), Bind(() => vm.Settings.Lines), 1, ChatMeasures.MostLines),
       Slider(vm.L("사람 사이 간격", "Gap between people"), Bind(() => vm.Settings.Spacing), 0, 32, step: 1)
         .Disabled(() => vm.Settings.Density == ChatDensity.Compact),
+      Toggle(vm.L("사진과 GIF", "Pictures and GIFs"), Bind(() => vm.Settings.ShowPictures)),
+      Slider(vm.L("사진 최대 높이", "Tallest picture"), Bind(() => vm.Settings.PictureHeight), 60, 400, step: 10)
+        .Disabled(() => !vm.Settings.ShowPictures),
       Toggle(vm.L("윗줄 흐리게", "Fade the top"), Bind(() => vm.Settings.FadeTop)),
       Toggle(vm.L("오래된 메시지 숨기기", "Hide old messages"), Bind(() => vm.Settings.HideOld)),
       Slider(vm.L("보이는 시간(초)", "Seconds shown"), Bind(() => vm.Settings.HideAfterSeconds), 5, 120, step: 5)

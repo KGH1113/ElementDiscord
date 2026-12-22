@@ -54,7 +54,7 @@ internal sealed class ChatRowView
   // The picture hangs over the room the words leave at their start, so a message of one line is no taller for it
   // than Discord's: the row is as tall as the picture at least.
   private View Cozy(ItemSlot<ChatRow> row) =>
-    VStack(0, HAlignment.Leading, If(() => row.Value.Starts && _element.Settings.ShowNames, () => Head(row)), Message(row))
+    VStack(0, HAlignment.Leading, If(() => row.Value.Starts && _element.Settings.ShowNames, () => Head(row)), Message(row), Media(row))
       .Padding(() =>
         new Insets(0, ChatMeasures.Indent(_element.Settings.FontSize, _element.Settings.ShowAvatars), 0, 0)
       )
@@ -75,7 +75,8 @@ internal sealed class ChatRowView
     HStack(
       0,
       VAlignment.Center,
-      Edged(Text(() => row.Value.Name))
+      Edged(Text(() => ChatWords.Name(row.Value.Name, _pictures.Value)))
+        .RichText()
         .LineLimit(1)
         .Foreground(() => ChatRowStyle.NameInk(row.Value.Line, _element.Settings)),
       If(() => row.Value.App, Tag),
@@ -105,9 +106,34 @@ internal sealed class ChatRowView
       .LayoutPriority(1);
 
   private View Message(ItemSlot<ChatRow> row) =>
-    Lines(Edged(Text(() => ChatWords.Message(row.Value.Line, _element.Settings.MentionColor))));
+    If(
+      () => row.Value.HasWords(_element.Settings.ShowPictures),
+      () =>
+        Lines(
+          Edged(
+            Text(() =>
+              ChatWords.Message(
+                row.Value.Line,
+                _element.Korean,
+                _element.Settings.TimeColor,
+                _element.Settings.MentionColor,
+                _element.Settings.ShowPictures,
+                _pictures.Value
+              )
+            )
+          )
+        )
+    );
 
-  private View Compact(ItemSlot<ChatRow> row) =>
+  private View Media(ItemSlot<ChatRow> row) =>
+    If(
+      () => row.Value.HasMedia && _element.Settings.ShowPictures,
+      () => MediaView.Body(_element, row, _pictures, _compact)
+    );
+
+  private View Compact(ItemSlot<ChatRow> row) => VStack(0, HAlignment.Leading, Run(row), Media(row));
+
+  private View Run(ItemSlot<ChatRow> row) =>
     Lines(
       Edged(
         Text(() =>
@@ -118,7 +144,9 @@ internal sealed class ChatRowView
             _element.Settings.ShowNames,
             _element.Settings.TimeColor,
             ChatRowStyle.NameInk(row.Value.Line, _element.Settings),
-            _element.Settings.MentionColor
+            _element.Settings.MentionColor,
+            _element.Settings.ShowPictures,
+            _pictures.Value
           )
         )
       )

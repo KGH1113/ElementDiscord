@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Editor/**/*.cs" />
+    <EmbeddedResource Include="Pictures/test.*" LogicalName="%(Filename)%(Extension)" />
     <ProjectReference Include="../ElementDiscord/ElementDiscord.csproj" />
     <Reference Include="ElementKit" HintPath="$(ElementKitDll)" />
     <Reference Include="ElementUI.Core" HintPath="$(ElementUiDll)" />

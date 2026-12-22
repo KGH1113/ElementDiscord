@@ -3,6 +3,7 @@ using System.Linq;
 using ElementDiscord.Tests.Bootstrap;
 using ElementDiscord.Tests.Discord;
 using ElementDiscord.Tests.Overlay;
+using ElementDiscord.Tests.Pictures;
 using ElementDiscord.Tests.Replay;
 using ElementDiscord.Tests.Session;
 
@@ -21,6 +22,7 @@ internal static class Program
     ("connection", ConnectionTests.Run),
     ("session", ChatSessionTests.Run),
     ("overlay", OverlayTests.Run),
+    ("pictures", PictureTests.Run),
     ("recording", ReplayTests.Run),
     ("replay", InstalledReplayTests.Run),
     ("installed", InstalledDiscordTests.Run),

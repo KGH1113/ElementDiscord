@@ -70,7 +70,8 @@ internal sealed class ReplayEncoder
       var line = lines[i];
       ReplayLine saved = result[i - start] ??= new ReplayLine();
       saved.Name = line.Name;
-      saved.Text = line.Text;
+      saved.Text = Words(line);
+      saved.Note = (int)line.Note;
       saved.Tint = line.Tint;
       saved.Color = line.Color;
       saved.App = line.App;
@@ -78,5 +79,15 @@ internal sealed class ReplayEncoder
       saved.SentMs = (line.Sent.ToUniversalTime().Ticks - DateTime.UnixEpoch.Ticks) / TimeSpan.TicksPerMillisecond;
       saved.AgeMs = Math.Max(0, liveMs - line.ArrivedMs);
     }
+  }
+
+  // Pictures by name only: their addresses hold Discord's IDs, and so do the keys of a server's emoji.
+  private static string Words(ChatLine line)
+  {
+    string text = ChatEmoji.Unmark(line.Text);
+    foreach (ChatMedia media in line.Media)
+      if (media.Name.Length != 0)
+        text += (text.Length == 0 ? "[" : " [") + media.Name + "]";
+    return text.Length == 0 && line.Media.Length != 0 ? "[GIF]" : text;
   }
 }

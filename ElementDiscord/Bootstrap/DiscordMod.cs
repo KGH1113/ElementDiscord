@@ -1,9 +1,9 @@
 using System;
 using ElementDiscord.Discord.Auth;
-using ElementDiscord.Discord.Avatars;
 using ElementDiscord.Discord.Client;
 using ElementDiscord.Discord.Ipc;
-using ElementDiscord.Overlay.Avatars;
+using ElementDiscord.Discord.Pictures;
+using ElementDiscord.Overlay.Pictures;
 using ElementDiscord.Replay;
 using ElementDiscord.Session;
 using UnityEngine;
@@ -18,7 +18,7 @@ internal sealed class DiscordMod
   // Outlives a session: a worker told to stop may still be finishing a request.
   private readonly TokenEndpoint _endpoint = new();
   private ChatSession _session;
-  private AvatarPictures _pictures;
+  private ChatPictures _pictures;
   private IDisposable _placement;
 
   public DiscordMod(Action<string> warn) => _warn = warn;
@@ -36,8 +36,8 @@ internal sealed class DiscordMod
         Application.OpenURL
       );
       CurrentChat.Session = _session;
-      _pictures = new AvatarPictures(new AvatarDownloads());
-      CurrentAvatars.Pictures = _pictures;
+      _pictures = new ChatPictures(new PictureDownloads());
+      CurrentPictures.Pictures = _pictures;
     }
     _placement ??= OverlayPlacement.Watch(placed => _session?.PlacementChanged(placed));
   }
@@ -47,7 +47,7 @@ internal sealed class DiscordMod
     if (_session == null)
       return;
     _session.Tick();
-    _pictures.Tick(_session.Lines);
+    _pictures.Tick(_session.Lines, (long)(Time.realtimeSinceStartupAsDouble * 1000));
   }
 
   public void Stop()
@@ -57,7 +57,7 @@ internal sealed class DiscordMod
     _session?.Dispose();
     _session = null;
     CurrentChat.Session = IdleChatSession.Instance;
-    CurrentAvatars.Pictures = null;
+    CurrentPictures.Pictures = null;
     _pictures?.Dispose();
     _pictures = null;
   }

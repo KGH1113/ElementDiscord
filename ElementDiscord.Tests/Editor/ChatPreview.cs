@@ -21,7 +21,7 @@ using ElementDiscord.Discord.Client;
 using ElementDiscord.Discord.Ipc;
 using ElementDiscord.Discord.Messages;
 using ElementDiscord.Editing.Guide;
-using ElementDiscord.Overlay.Avatars;
+using ElementDiscord.Overlay.Pictures;
 using ElementDiscord.Overlay.Feed;
 using ElementDiscord.Overlay.Settings;
 using ElementDiscord.Session;
@@ -50,6 +50,7 @@ namespace Element.Editor
       PrepareImages();
       ElementUI.Runtime.CheckPlacement = true;
       ElementUI.Runtime.ErrorReported += RecordUiError;
+      SpoilerClicks.Pressed = () => null;
       InstalledDiscord();
       GuidePictures.Source = name =>
         File.OpenRead(
@@ -65,7 +66,7 @@ namespace Element.Editor
       finally
       {
         CurrentChat.Session = IdleChatSession.Instance;
-        CurrentAvatars.Pictures = null;
+        CurrentPictures.Pictures = null;
         UiFonts.ReleaseMaterials();
         ElementUI.Runtime.ErrorReported -= RecordUiError;
         ElementUI.Runtime.CheckPlacement = false;
@@ -101,8 +102,8 @@ namespace Element.Editor
       _connection = new PreviewConnection();
       _session = new ChatSession(new PreviewPreferences(), new PreviewReplay(), true, (_, _, _) => _connection, _ => { });
       CurrentChat.Session = _session;
-      var pictures = new AvatarPictures(new PreviewAvatars());
-      CurrentAvatars.Pictures = pictures;
+      var pictures = new ChatPictures(new PreviewPictures());
+      CurrentPictures.Pictures = pictures;
 
       TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Font/MAPLESTORY_OTF_BOLD SDF.asset");
       var settings = new ElementSettings();
@@ -177,7 +178,7 @@ namespace Element.Editor
           for (int pass = 0; pass < 2; pass++)
           {
             _session.Tick(clock += 16);
-            pictures.Tick(_session.Lines);
+            pictures.Tick(_session.Lines, clock);
             Call(screen, "ApplyPending");
             Field<ElementKit.IEditorPolls>(screen, "_screenPolls").RunPolls();
             float scale = Field<EditorFramePanel>(screen, "_frame").Scale;
@@ -274,6 +275,8 @@ namespace Element.Editor
         _session.Browse(PreviewConnection.Home);
         Apply();
         Shows(L("채널을 골라요", "Pick a channel"));
+        for (int i = 0; i < 4; i++)
+          Apply();
         Save("channels");
         Press(ButtonWith("stream-chat"));
         Apply();
@@ -294,6 +297,30 @@ namespace Element.Editor
         for (int i = 0; i < 6; i++)
           Apply();
         Save("live");
+        ChatLine[] rich = Rich(ko);
+        _connection.Changes.Enqueue(MessageChange.Page(channel.Id, rich));
+        Apply();
+        for (int i = 0; i < 60; i++)
+        {
+          pictures.Tick(_session.Lines, clock += 16);
+          // GIFs are unpacked beside the game.
+          System.Threading.Thread.Sleep(5);
+        }
+        Apply();
+        Save("pictures");
+        TMP_SubMeshUI[] emoji = PreviewBody(screen).GetComponentsInChildren<TMP_SubMeshUI>(false);
+        Assert(emoji.Any(mesh => mesh.spriteAsset != null), "Emoji are drawn as pictures");
+        var covered = Covers(PreviewBody(screen));
+        Assert(covered.Length == 1, "One covered picture: " + covered.Length);
+        Rect at = OnScreen(covered[0], camera);
+        SpoilerClicks.Click(at.center - new Vector2(at.width * 6, 0));
+        Apply();
+        Assert(Covers(PreviewBody(screen)).Length == 1, "A click beside it does nothing");
+        SpoilerClicks.Click(at.center);
+        for (int i = 0; i < 4; i++)
+          Apply();
+        Assert(Covers(PreviewBody(screen)).Length == 0, "A click uncovers it");
+        Save("uncovered");
         Press(ButtonWith("# " + channel.Name));
         Apply();
         Save("switch");
@@ -334,13 +361,70 @@ namespace Element.Editor
       }
     }
 
-    private static void InGame(ModOverlayElement element, AvatarPictures pictures, ref long clock, Action save)
+    private static RectTransform[] Covers(RectTransform body) =>
+      body.GetComponentsInChildren<TextMeshProUGUI>(false)
+        .Where(text => text.text is "스포일러" or "SPOILER")
+        .Select(text => text.rectTransform)
+        .ToArray();
+
+    private static Rect OnScreen(RectTransform place, Camera camera)
+    {
+      var corners = new Vector3[4];
+      place.GetWorldCorners(corners);
+      Vector2 a = RectTransformUtility.WorldToScreenPoint(camera, corners[0]),
+        b = RectTransformUtility.WorldToScreenPoint(camera, corners[2]);
+      return new Rect(a, b - a);
+    }
+
+    // What the reader makes of names in fancy letters, emoji, pictures and a forwarded message.
+    private static ChatLine[] Rich(bool ko)
+    {
+      ulong id = 100;
+      ChatLine Line(string name, string text, params ChatMedia[] media) =>
+        new()
+        {
+          Id = ++id,
+          AuthorId = name.Length.ToString(),
+          Name = ChatText.Clean(name, 40),
+          Text = ChatEmoji.Mark(text),
+          Media = media,
+          Color = 0x2ECC71,
+          Sent = new DateTime(2026, 1, 1, 20, 30, 0),
+        };
+      ChatMedia Media(MediaKind kind, int width, int height, string file, bool spoiler = false) =>
+        new()
+        {
+          Kind = kind,
+          Address = "https://media.discordapp.net/" + file + "?" + width + "x" + height,
+          Width = width,
+          Height = height,
+          Spoiler = spoiler,
+        };
+      ChatLine forwarded = Line("Forward", "");
+      forwarded.Note = ChatNote.Forwarded;
+      return new[]
+      {
+        Line("𝐒𝐤𝐲𝐋𝐢𝐧𝐞", (ko ? "안녕 😀 " : "hello 😀 ") + ChatEmoji.Server("123456789", "wave") + "👨‍💻 ❤️"),
+        forwarded,
+        Line("모래🌸", ko ? "사진 한 장" : "one picture", Media(MediaKind.Picture, 400, 225, "one.png")),
+        Line(
+          "하늘하늘",
+          "",
+          Media(MediaKind.Picture, 300, 300, "a.png"),
+          Media(MediaKind.Video, 400, 225, "b.png"),
+          Media(MediaKind.Picture, 200, 300, "c.png", true)
+        ),
+        Line("GIF", "", Media(MediaKind.Animation, 48, 32, "clip.gif"), Media(MediaKind.Picture, 100, 100, "gone.png")),
+      };
+    }
+
+    private static void InGame(ModOverlayElement element, ChatPictures pictures, ref long clock, Action save)
     {
       long now = clock;
       void Frame()
       {
         _session.Tick(now += 4);
-        pictures.Tick(_session.Lines);
+        pictures.Tick(_session.Lines, now);
         element.Refresh(default, false);
       }
       for (int i = 0; i < 6; i++)
@@ -419,13 +503,13 @@ namespace Element.Editor
       public string ChannelName => "";
       public NamedItem[] Servers { get; } =
       {
-        new(Home, "Element"),
+        new(Home, "Element", "https://cdn.discordapp.com/icons/1/a.png"),
         new("300000000000000002", "얼불춤 커뮤니티"),
         new("300000000000000003", "A server with quite a long name to cut"),
       };
       public NamedItem[] Channels { get; } =
-        new[] { "일반", "공지사항", "stream-chat", "off-topic" }
-          .Select((name, i) => new NamedItem("40000000000000000" + (i + 1), name))
+        new[] { "일반", "공지사항", "stream-chat", "off-topic", "음성 채팅방" }
+          .Select((name, i) => new NamedItem("40000000000000000" + (i + 1), name, voice: i == 4))
           .ToArray();
 
       public void SignIn() { }
@@ -454,25 +538,44 @@ namespace Element.Editor
       public void Dispose() { }
     }
 
-    // Pictures made here, in two colors, so the round cut shows.
-    private sealed class PreviewAvatars : IAvatarSource
+    // Pictures made here, in two colors, so a cut or a stretch shows. The GIF is the tests' own.
+    private sealed class PreviewPictures : IPictureSource
     {
-      private readonly Queue<(string, string, byte[])> _made = new();
+      private readonly Queue<(string, byte[])> _made = new();
 
-      public void Request(string authorId, string hash)
+      public void Request(string address) => _made.Enqueue((address, Make(address)));
+
+      private static byte[] Make(string address)
       {
-        var picture = new Texture2D(80, 80);
-        for (int y = 0; y < 80; y++)
-        for (int x = 0; x < 80; x++)
-          picture.SetPixel(x, y, (x / 20 + y / 20) % 2 == 0 ? new Color(.95f, .6f, .3f) : new Color(.3f, .5f, .9f));
-        _made.Enqueue((authorId, hash, picture.EncodeToPNG()));
+        if (address.Contains("gone"))
+          return null;
+        if (address.Contains("clip.gif"))
+          return File.ReadAllBytes(Environment.GetEnvironmentVariable("ELEMENT_DISCORD_TEST_GIF"));
+        int query = address.IndexOf("?");
+        string[] size = query < 0 ? new string[0] : address.Substring(query + 1).Split('x');
+        int width = size.Length == 2 ? int.Parse(size[0]) : 80,
+          height = size.Length == 2 ? int.Parse(size[1]) : 80;
+        bool emoji = address.Contains("emoji");
+        var picture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+          picture.SetPixel(
+            x,
+            y,
+            emoji && new Vector2(x - width / 2, y - height / 2).magnitude > width / 2 ? Color.clear
+              : emoji ? new Color(1, .8f, .3f)
+              : (x / 20 + y / 20) % 2 == 0 ? new Color(.95f, .6f, .3f)
+              : new Color(.3f, .5f, .9f)
+          );
+        byte[] png = picture.EncodeToPNG();
         UnityEngine.Object.DestroyImmediate(picture);
+        return png;
       }
 
-      public bool TryTake(out string authorId, out string hash, out byte[] png)
+      public bool TryTake(out string address, out byte[] data)
       {
         bool took = _made.TryDequeue(out var next);
-        (authorId, hash, png) = next;
+        (address, data) = next;
         return took;
       }
 

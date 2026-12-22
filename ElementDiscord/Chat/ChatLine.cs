@@ -13,10 +13,16 @@ internal sealed class ChatLine
   public const char MentionStart = '\uE000',
     MentionEnd = '\uE001';
 
+  // Around an emoji's key in Text (ChatEmoji).
+  public const char EmojiStart = '\uE002',
+    EmojiEnd = '\uE003';
+
   public ulong Id;
   public string AuthorId = "";
   public string Name = "";
   public string Text = "";
+  public ChatMedia[] Media = ChatMedia.None;
+  public ChatNote Note;
 
   // The author's color in the server as 0xRRGGBB; -1 for none.
   public int Color = -1;
@@ -36,6 +42,9 @@ internal sealed class ChatLine
 
   public int Tint =>
     ulong.TryParse(AuthorId, out ulong id) ? (int)((id >> 22 == 0 ? id : id >> 22) % Tints) : 0;
+
+  // Nothing in it can be shown.
+  public bool Blank => string.IsNullOrEmpty(Text) && Note == ChatNote.None && (Media == null || Media.Length == 0);
 
   public ChatLine Clone() => (ChatLine)MemberwiseClone();
 }

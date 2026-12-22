@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using ElementDiscord.Chat;
+using ElementDiscord.Overlay.Pictures;
 using UnityEngine;
 
 namespace ElementDiscord.Overlay.Look;
@@ -15,18 +16,39 @@ internal static class ChatWords
   private const string HexDigits = "0123456789ABCDEF";
   private static readonly StringBuilder Words = new(320);
 
-  /// <summary>A message with its mentions in their color.</summary>
-  public static string Message(ChatLine line, Color mention)
+  /// <summary>
+  /// A message with its mentions in their color. <paramref name="pictures"/> is the pictures' revision as the
+  /// caller read it: an emoji's picture may turn into words later. <paramref name="media"/>: its pictures show.
+  /// </summary>
+  public static string Message(ChatLine line, bool korean, Color time, Color mention, bool media, int pictures)
   {
     if (line == null)
       return "";
     Words.Clear();
-    Body(line.Text, mention);
+    Said(line, korean, time, mention, media, pictures);
+    return Words.ToString();
+  }
+
+  /// <summary>A name with the emoji people put in it.</summary>
+  public static string Name(string name, int pictures)
+  {
+    Words.Clear();
+    Body(ChatEmoji.Mark(name), default, pictures);
     return Words.ToString();
   }
 
   /// <summary>Compact: time, name and message as one run that wraps under the time.</summary>
-  public static string Run(ChatLine line, bool korean, bool times, bool names, Color time, Color name, Color mention)
+  public static string Run(
+    ChatLine line,
+    bool korean,
+    bool times,
+    bool names,
+    Color time,
+    Color name,
+    Color mention,
+    bool media,
+    int pictures
+  )
   {
     if (line == null)
       return "";
@@ -40,10 +62,10 @@ internal static class ChatWords
     if (names)
     {
       Tint(name);
-      Plain(line.Name);
+      Body(ChatEmoji.Mark(line.Name), default, pictures);
       Words.Append("</color>  ");
     }
-    Body(line.Text, mention);
+    Said(line, korean, time, mention, media, pictures);
     return Words.ToString();
   }
 
@@ -60,15 +82,45 @@ internal static class ChatWords
       : hour + ":" + sent.Minute.ToString("00") + (morning ? " AM" : " PM");
   }
 
-  private static void Body(string text, Color mention)
+  // What the message says, or what kind it is when it has no words. media: whether its pictures show.
+  private static void Said(ChatLine line, bool korean, Color time, Color mention, bool media, int pictures)
   {
-    foreach (char letter in text)
-      if (letter == ChatLine.MentionStart)
+    Body(line.Text, mention, pictures);
+    bool hidden = line.Media.Length != 0 && !media;
+    if (line.Text.Length != 0 || (line.Note == ChatNote.None && !hidden))
+      return;
+    Tint(time);
+    Words.Append(
+      hidden ? (korean ? "사진" : "Picture")
+        : line.Note == ChatNote.Forwarded ? (korean ? "전달된 메시지" : "Forwarded message")
+        : korean ? "Discord에서만 볼 수 있는 메시지"
+        : "Only Discord can show this message"
+    );
+    Words.Append("</color>");
+  }
+
+  private static void Body(string text, Color mention, int pictures)
+  {
+    for (int i = 0; i < text.Length; i++)
+    {
+      char letter = text[i];
+      int end = letter == ChatLine.EmojiStart ? text.IndexOf(ChatLine.EmojiEnd, i) : -1;
+      if (end >= 0)
+      {
+        string key = text.Substring(i + 1, end - i - 1);
+        if (CurrentPictures.Emoji(key, pictures) is { } tag)
+          Words.Append(tag);
+        else
+          Plain(ChatEmoji.Words(key));
+        i = end;
+      }
+      else if (letter == ChatLine.MentionStart)
         Tint(mention);
       else if (letter == ChatLine.MentionEnd)
         Words.Append("</color>");
       else
         Plain(letter);
+    }
   }
 
   private static void Tint(Color color)

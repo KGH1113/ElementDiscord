@@ -105,6 +105,30 @@ internal static class ChatChrome
       .Frame(width: 10, height: 5)
       .ClipShape(Rectangle());
 
+  /// <summary>A voice channel's speaker: its box and cone, and one wave beside them.</summary>
+  public static View SpeakerMark() =>
+    ZStack(
+      Alignment.Leading,
+      Rectangle().Fill(Colors.Muted).Frame(width: 4, height: 5).Offset(x: 1),
+      // The left half of a square stood on its corner.
+      Rectangle()
+        .Fill(Colors.Muted)
+        .Frame(width: 9, height: 9)
+        .RotationEffect(45)
+        .Offset(x: 3.2f)
+        .Frame(width: 6.4f, height: 12.8f)
+        .ClipShape(Rectangle())
+        .Offset(x: 2),
+      Circle()
+        .Stroke(Colors.Muted, 1.5f)
+        .Frame(width: 9, height: 9)
+        .Offset(x: -2.25f)
+        .Frame(width: 4.5f, height: 9)
+        .ClipShape(Rectangle())
+        .Offset(x: 10)
+    )
+    .Frame(width: 16, height: 14);
+
   /// <summary>A stop mark.</summary>
   public static View StopMark() => RoundedRectangle(2.5f).Fill(Colors.Foreground).Frame(width: 10, height: 10);
 }
