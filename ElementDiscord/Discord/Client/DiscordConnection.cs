@@ -73,6 +73,7 @@ internal sealed class DiscordConnection : IDiscordConnection
   public ConnectionState State => (ConnectionState)_state;
   public string ChannelName => _channelName;
   public NamedItem[] Servers => _servers;
+  public string Server => _wantedServer;
   public NamedItem[] Channels => _channels is { } found && found.Server == _wantedServer ? found.Items : null;
 
   public void SignIn()
@@ -162,6 +163,9 @@ internal sealed class DiscordConnection : IDiscordConnection
     _servers = Items(rpc.Command("GET_GUILDS"), "guilds", _ => true);
     _reader.Close(rpc);
     _channels = null;
+    // Someone choosing for the first time sees channels at once.
+    if (_wantedServer.Length == 0 && _wantedChannel.Length == 0 && _servers.Length != 0)
+      _wantedServer = _servers[0].Id;
     string shown = null;
     while (!_stop && !_signIn)
     {
@@ -232,6 +236,9 @@ internal sealed class DiscordConnection : IDiscordConnection
     {
       _reader.Open(rpc, channel);
       _channelName = _reader.Name;
+      // The list of channels opens where the player already is, unless they are looking elsewhere.
+      if (_wantedServer.Length == 0)
+        _wantedServer = _reader.Server;
       _state = (int)ConnectionState.Live;
     }
     catch (RpcError error) when (!error.Closed && error.Code >= 4000)

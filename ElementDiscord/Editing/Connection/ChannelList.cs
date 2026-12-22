@@ -1,54 +1,95 @@
 using System;
 using ElementDiscord.Chat;
+using ElementDiscord.Overlay.Look;
 using ElementKit;
 using ElementUI;
 using static ElementUI.UI;
 
 namespace ElementDiscord.Editing.Connection;
 
-// The player's servers, and beside them the text channels of the one picked, as Discord itself lays them out.
+// Laid out as Discord itself: a darker sidebar of servers, and beside it the text channels of the one picked under
+// that server's name.
 internal static class ChannelList
 {
-  private const float Height = 340,
-    ServersWidth = 210,
-    ChannelsWidth = 250;
+  private const float SidebarWidth = 220,
+    HeadHeight = 46,
+    RowHeight = 34,
+    IconSide = 28;
 
   private static readonly NamedItem[] None = Array.Empty<NamedItem>();
+  private static readonly UiColor Letter = UnityEngine.Color.white;
 
-  public static View Body(ConnectionStatus session, ConnectionCommands commands, ConnectionText text, Action close)
+  public static View Body(
+    ConnectionStatus session,
+    ConnectionCommands commands,
+    ConnectionText text,
+    Action close,
+    float width,
+    float height
+  ) =>
+    HStack(
+        0,
+        VAlignment.Top,
+        Sidebar(session, commands, text, height),
+        Rectangle().Fill(ChatChrome.Hair).Frame(width: 1, height: height),
+        Channels(session, commands, text, close, width - SidebarWidth - 1, height)
+      )
+      .Frame(width: width, height: height)
+      .Background(Rectangle().Fill(ChatChrome.Bar))
+      .ClipShape(RoundedRectangle(10))
+      .Overlay(RoundedRectangle(10).Stroke(ChatChrome.Hair, 1).AllowsHitTesting(false));
+
+  private static View Sidebar(ConnectionStatus session, ConnectionCommands commands, ConnectionText text, float height)
+  {
+    Polled<NamedItem[]> servers = session.Servers;
+    Polled<string> server = session.Server;
+    return VStack(
+        0,
+        HAlignment.Leading,
+        Head(Text(text.Servers).Foreground(Colors.Muted)),
+        ScrollView(
+            VStack(
+                2,
+                HAlignment.Leading,
+                ForEach(() => servers.Value, item => item.Id, item => Server(item, server, commands))
+              )
+              .Padding(8)
+          )
+          .Frame(width: SidebarWidth, height: height - HeadHeight)
+      )
+      .Frame(width: SidebarWidth, height: height)
+      .Background(Rectangle().Fill(ChatChrome.Well));
+  }
+
+  private static View Channels(
+    ConnectionStatus session,
+    ConnectionCommands commands,
+    ConnectionText text,
+    Action close,
+    float width,
+    float height
+  )
   {
     Polled<NamedItem[]> servers = session.Servers;
     Polled<NamedItem[]> channels = session.Channels;
     Polled<string> server = session.Server;
     Polled<string> chosen = session.ChannelId;
-    return HStack(
-        6,
-        VAlignment.Top,
-        ScrollView(
+    return VStack(
+      0,
+      HAlignment.Leading,
+      Head(Text(() => NameOf(servers.Value, server.Value))),
+      ZStack(
+          Alignment.TopLeading,
+          ScrollView(
             VStack(
-              2,
-              HAlignment.Leading,
-              ForEach(
-                () => servers.Value,
-                item => item.Id,
-                item => Row(item, "", server, () => commands.Browse(item.Value))
-              )
-            )
-          )
-          .Frame(width: ServersWidth, height: Height),
-        ZStack(
-            Alignment.TopLeading,
-            ScrollView(
-              VStack(
                 2,
                 HAlignment.Leading,
                 ForEach(
                   () => Listed(channels.Value),
                   item => item.Id,
                   item =>
-                    Row(
+                    Channel(
                       item,
-                      "# ",
                       chosen,
                       () =>
                       {
@@ -58,24 +99,71 @@ internal static class ChannelList
                     )
                 )
               )
-            ),
-            If(
-              () => server.Value.Length != 0 && channels.Value != null && channels.Value.Length == 0,
-              () => Text(text.NoChannels).Font(Font.Caption.Sized(13)).Foreground(Colors.Muted).Padding(10)
-            )
+              .Padding(8)
+          ),
+          If(
+            () => server.Value.Length != 0 && channels.Value != null && channels.Value.Length == 0,
+            () => Text(text.NoChannels).Font(Font.Caption.Sized(13)).Foreground(Colors.Muted).Padding(18)
           )
-          .Frame(width: ChannelsWidth, height: Height)
-      )
-      .Padding(4);
+        )
+        .Frame(width: width, height: height - HeadHeight)
+    );
   }
 
-  private static View Row(ItemSlot<NamedItem> item, string mark, Polled<string> picked, Action choose) =>
-    Button(
-        Text(() => mark + item.Value.Name)
+  private static View Head(View words) =>
+    VStack(
+      0,
+      words
+        .Font(Font.Caption.Sized(14))
+        .LineLimit(1)
+        .Padding(new Insets(0, 18))
+        .Frame(maxWidth: float.PositiveInfinity, height: HeadHeight - 1, alignment: Alignment.Leading),
+      Rectangle().Fill(ChatChrome.Hair).Frame(maxWidth: float.PositiveInfinity, height: 1)
+    );
+
+  private static View Server(ItemSlot<NamedItem> item, Polled<string> picked, ConnectionCommands commands) =>
+    Row(
+      HStack(
+        10,
+        ZStack(
+            RoundedRectangle(9)
+              .Fill(() => picked.Value == item.Value.Id ? ChatRowStyle.Blurple : ChatChrome.Raised),
+            Text(() => ChatRowStyle.Letter(item.Value.Name))
+              .Font(Font.Caption.Sized(13))
+              .Foreground(Letter)
+              .LineLimit(1)
+          )
+          .Frame(width: IconSide, height: IconSide),
+        Text(() => item.Value.Name)
           .Font(Font.Caption.Sized(13))
           .LineLimit(1)
+          .Foreground(() => picked.Value == item.Value.Id ? Colors.Foreground : Colors.Muted)
+      ),
+      item,
+      picked,
+      RowHeight + 6,
+      () => commands.Browse(item.Value)
+    );
+
+  private static View Channel(ItemSlot<NamedItem> item, Polled<string> picked, Action choose) =>
+    Row(
+      HStack(
+        8,
+        Text("#").Font(Font.Caption.Sized(16)).Foreground(Colors.Muted).LineLimit(1),
+        Text(() => item.Value.Name)
+          .Font(Font.Caption.Sized(14))
+          .LineLimit(1)
           .Foreground(() => picked.Value == item.Value.Id ? Colors.Accent : Colors.Foreground)
-          .Frame(maxWidth: float.PositiveInfinity, height: 32, alignment: Alignment.Leading),
+      ),
+      item,
+      picked,
+      RowHeight,
+      choose
+    );
+
+  private static View Row(View content, ItemSlot<NamedItem> item, Polled<string> picked, float height, Action choose) =>
+    Button(
+        content.Frame(maxWidth: float.PositiveInfinity, height: height, alignment: Alignment.Leading),
         choose,
         ButtonStyle.Plain
       )
@@ -89,4 +177,13 @@ internal static class ChannelList
 
   [Pure]
   private static NamedItem[] Listed(NamedItem[] items) => items ?? None;
+
+  [Pure]
+  private static string NameOf(NamedItem[] items, string id)
+  {
+    foreach (NamedItem item in items)
+      if (item.Id == id)
+        return item.Name;
+    return "";
+  }
 }

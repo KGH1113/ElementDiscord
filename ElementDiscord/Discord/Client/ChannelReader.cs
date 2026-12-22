@@ -22,6 +22,9 @@ internal sealed class ChannelReader
   public string Channel { get; private set; } = "";
   public string Name { get; private set; } = "";
 
+  // The server the channel is in; empty when Discord did not say.
+  public string Server { get; private set; } = "";
+
   public ChannelReader(Action<MessageChange> changed) => _changed = changed;
 
   public void Identify(string selfId) => _selfId = selfId;
@@ -34,6 +37,7 @@ internal sealed class ChannelReader
       rpc.Command("SUBSCRIBE", Of(channel), name);
     JToken data = rpc.Command("GET_CHANNEL", Of(channel));
     Name = ChatText.Clean(MessageReader.Text(data, "name"), 100);
+    Server = MessageReader.Text(data, "guild_id");
     if (MessageReader.ReadPage((data as JObject)?["messages"], _selfId) is { } page)
       _changed(MessageChange.Page(channel, page));
   }
@@ -41,7 +45,7 @@ internal sealed class ChannelReader
   public void Close(RpcClient rpc)
   {
     string channel = Channel;
-    Channel = Name = "";
+    Channel = Name = Server = "";
     if (channel.Length == 0)
       return;
     foreach (string name in Events)

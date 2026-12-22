@@ -212,7 +212,15 @@ internal static class ConnectGuide
     Polled<ConnectionState> status = parts.Session.State;
     return If(
       () => ConnectionRules.CanChoose(status.Value),
-      () => ChannelList.Body(parts.Session, parts.Commands, parts.Text, () => parts.Guide.Open.Value = false),
+      () => 
+        ChannelList.Body(
+          parts.Session,
+          parts.Commands,
+          parts.Text,
+          () => parts.Guide.Open.Value = false,
+          GuideShot.Width,
+          CardHeight - 44
+        ),
       () => Progress(parts)
     );
   }

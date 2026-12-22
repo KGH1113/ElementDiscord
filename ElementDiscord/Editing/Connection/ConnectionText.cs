@@ -17,6 +17,8 @@ internal sealed class ConnectionText
   public string SignIn => _l("로그인", "Sign in");
   public string SignOut => _l("로그아웃", "Sign out");
   public string Cancel => _l("취소", "Cancel");
+  public string ChannelHint => _l("채널 바꾸기", "Change the channel");
+  public string Servers => _l("서버", "Servers");
   public string NoChannels => _l("볼 수 있는 채널이 없어요", "No channels to show");
 
   public string NothingToPaste =>

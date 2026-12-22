@@ -170,7 +170,7 @@ internal sealed class FakeDiscord : IDisposable
         Reply(request, new JObject());
         break;
       case "GET_CHANNEL":
-        Reply(request, new JObject { ["id"] = channel, ["name"] = "general", ["messages"] = History });
+        Reply(request, new JObject { ["id"] = channel, ["guild_id"] = "300000000000000001", ["name"] = "general", ["messages"] = History });
         break;
     }
   }

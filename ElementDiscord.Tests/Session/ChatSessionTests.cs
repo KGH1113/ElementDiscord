@@ -28,6 +28,7 @@ internal static class ChatSessionTests
 
     public ConnectionState State { get; set; } = ConnectionState.Live;
     public string ChannelName { get; set; } = "";
+    public string Server => "";
     public NamedItem[] Servers => Array.Empty<NamedItem>();
     public NamedItem[] Channels => Array.Empty<NamedItem>();
 

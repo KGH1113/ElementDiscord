@@ -22,12 +22,17 @@ internal static class ConnectedSource
             () => status.Value != ConnectionState.SigningIn,
             () =>
               Button(
-                  Text(() => text.Channel(channel.Value)).Font(Font.Caption.Sized(13)).LineLimit(1),
+                  HStack(
+                    9,
+                    Text(() => text.Channel(channel.Value)).Font(Font.Caption.Sized(13)).LineLimit(1),
+                    ChatChrome.OpensMark()
+                  ),
                   () => open.Value = !open.Value
                 )
                 .Frame(height: 34)
+                .Hint(text.ChannelHint)
                 .Disabled(() => !ConnectionRules.CanChoose(status.Value))
-                .Popover(open.ToBinding(), () => ChannelList.Body(session, commands, text, () => open.Value = false))
+                .Popover(open.ToBinding(), () => ChannelList.Body(session, commands, text, () => open.Value = false, 520, 380))
           ),
           Text(() => text.Doing(status.Value, chat.Value))
             .Font(Font.Caption.Sized(13))

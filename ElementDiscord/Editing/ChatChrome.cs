@@ -95,6 +95,16 @@ internal static class ChatChrome
       // The eye centers a triangle on its weight, a little right of its box.
       .Offset(x: 1.5f);
 
+  /// <summary>On a button that opens a list: the lower half of a square stood on its corner, pointing down.</summary>
+  public static View OpensMark() =>
+    Rectangle()
+      .Fill(Colors.Muted)
+      .Frame(width: 7, height: 7)
+      .RotationEffect(45)
+      .Offset(y: -2.5f)
+      .Frame(width: 10, height: 5)
+      .ClipShape(Rectangle());
+
   /// <summary>A stop mark.</summary>
   public static View StopMark() => RoundedRectangle(2.5f).Fill(Colors.Foreground).Frame(width: 10, height: 10);
 }

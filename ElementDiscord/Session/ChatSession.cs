@@ -31,7 +31,7 @@ internal sealed class ChatSession : IChatSession, IDisposable
   public string ClientId { get; private set; }
   public string ChannelId { get; private set; }
   public string ChannelName { get; private set; }
-  public string Server { get; private set; } = "";
+  public string Server => _connection?.Server ?? "";
   public long NowMs => Playing ? _replay.NowMs : _liveMs;
   public bool ReplayAvailable => _replay.Available;
   public bool Playing => _replay.Playing;
@@ -124,11 +124,7 @@ internal sealed class ChatSession : IChatSession, IDisposable
     ChannelId = ChannelName = _preferences.Channel = _preferences.ChannelName = "";
   }
 
-  public void Browse(string server)
-  {
-    Server = server;
-    _connection?.Browse(server);
-  }
+  public void Browse(string server) => _connection?.Browse(server);
 
   public void Choose(NamedItem channel)
   {
@@ -211,7 +207,6 @@ internal sealed class ChatSession : IChatSession, IDisposable
   {
     _connection?.Dispose();
     _connection = null;
-    Server = "";
     Clear();
   }
 }

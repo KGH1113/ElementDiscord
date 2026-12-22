@@ -275,7 +275,7 @@ namespace Element.Editor
         Apply();
         Shows(L("채널을 골라요", "Pick a channel"));
         Save("channels");
-        Press(ButtonWith("# stream-chat"));
+        Press(ButtonWith("stream-chat"));
         Apply();
         Assert(_session.ChannelId.EndsWith("3"), "Picking a channel ends the guide");
         NamedItem channel = _connection.Channels[0];
@@ -294,6 +294,15 @@ namespace Element.Editor
         for (int i = 0; i < 6; i++)
           Apply();
         Save("live");
+        Press(ButtonWith("# " + channel.Name));
+        Apply();
+        Save("switch");
+        Press(ButtonWith("off-topic"));
+        Apply();
+        Assert(_session.ChannelId.EndsWith("4") && _session.Lines.Length == 0, "The channel can be changed at any time");
+        _session.Choose(channel);
+        _connection.Changes.Enqueue(MessageChange.Page(channel.Id, live));
+        Apply();
         foreach (var (state, file) in new[] { (ConnectionState.DiscordClosed, "closed"), (ConnectionState.BadApp, "bad-app") })
         {
           _connection.State = state;
@@ -421,7 +430,9 @@ namespace Element.Editor
 
       public void SignIn() { }
 
-      public void Browse(string server) { }
+      public string Server { get; private set; } = "";
+
+      public void Browse(string server) => Server = server;
 
       public void Choose(string channel) { }
 

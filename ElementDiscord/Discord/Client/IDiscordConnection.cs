@@ -15,7 +15,10 @@ internal interface IDiscordConnection : IDisposable
   string ChannelName { get; }
   NamedItem[] Servers { get; }
 
-  // The text channels of the server browsed last; null while they are on their way.
+  // The server browsed last, or the one the channel being read is in; empty until either is known.
+  string Server { get; }
+
+  // The text channels of that server; null while they are on their way.
   NamedItem[] Channels { get; }
 
   void SignIn();

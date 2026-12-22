@@ -76,8 +76,8 @@ internal static class ConnectionTests
     discord.Ping();
     Until(() => discord.Pongs == 1, "a pong");
 
-    connection.Browse("300000000000000001");
-    Until(() => connection.Channels != null, "channels");
+    Until(() => connection.Channels != null, "the channels beside the one being read, without asking");
+    Check(connection.Server == "300000000000000001", "Its server");
     Check(connection.Channels.Single().Name == "general", "Only channels with text");
 
     discord.Hangup();
