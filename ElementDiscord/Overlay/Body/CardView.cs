@@ -157,7 +157,7 @@ internal sealed class CardView
   private View Frame(ItemSlot<CardSlot> card) =>
     ZStack(
         Alignment.Leading,
-        Rectangle().Fill(ChatRowStyle.CardFill).Frame(maxWidth: float.PositiveInfinity, maxHeight: float.PositiveInfinity),
+        Rectangle().Fill(() => ChatRowStyle.CardFill(_element.Settings)).Frame(maxWidth: float.PositiveInfinity, maxHeight: float.PositiveInfinity),
         Rectangle()
           .Fill(() => ChatRowStyle.CardBar(card.Value.Color))
           .Frame(width: () => ChatMeasures.CardBar(_element.Settings.FontSize), maxHeight: () => float.PositiveInfinity)

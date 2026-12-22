@@ -115,7 +115,9 @@ internal static class OverlayTests
     var settings = new ChatSettings { Width = 700, FontSize = 30 };
     ChatPresets.Apply(settings, ChatPresets.LightLook);
     Check(settings.Look == ChatPresets.LightLook && settings.Width == 700 && settings.FontSize == 30, "A look keeps sizes");
+    Check(ChatRowStyle.CardFill(settings) is { a: 1, r: > .8f }, "A light card on a light panel");
     ChatPresets.Apply(settings, ChatPresets.ClearLook);
+    Check(ChatRowStyle.CardFill(settings) is { a: 1, r: < .3f }, "Without a panel a card still hides the game");
     Check(!settings.ShowPanel && settings.Outline > 0, "Text only has an edge");
     // The defaults are the Dark look, to the rounding of a color.
     var fresh = new ChatSettings();

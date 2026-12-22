@@ -20,8 +20,21 @@ internal static class ChatRowStyle
     SpoilerFill = Rgb(0x1E1F22),
     MarkFill = new(0, 0, 0, .62f);
 
-  /// <summary>Behind a card, over any panel.</summary>
-  public static readonly Color CardFill = new(.5f, .52f, .58f, .13f);
+  /// <summary>
+  /// Behind a card, which nothing shows through: a shade nearer the words than the panel, or than the background
+  /// such words are made for while there is no panel.
+  /// </summary>
+  public static Color CardFill(ChatSettings settings)
+  {
+    Color words = settings.TextColor;
+    Color behind =
+      settings.ShowPanel ? settings.PanelColor
+      : words.grayscale > .5f ? Rgb(0x1A1A1E)
+      : Color.white;
+    Color fill = Color.Lerp(behind, words, .06f);
+    fill.a = 1;
+    return fill;
+  }
 
   /// <summary>The bar at a card's side, faint for a card without a color.</summary>
   public static Color CardBar(int color) => color < 0 ? new Color(.5f, .52f, .58f, .4f) : Rgb(color);

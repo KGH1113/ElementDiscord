@@ -346,6 +346,14 @@ namespace Element.Editor
         _connection.Changes.Enqueue(MessageChange.Created(channel.Id, first));
         Apply();
         Save("card");
+        foreach (var (look, file) in new[] { (L("글자만", "Text only"), "card-clear"), (L("밝게", "Light"), "card-light") })
+        {
+          Press(ButtonWith(look));
+          Apply();
+          Save(file);
+          Call(screen, "Undo");
+          Apply();
+        }
         NamedItem decorated = _connection.Channels[4];
         _session.Choose(decorated);
         _connection.UnopenedVoice = true;
