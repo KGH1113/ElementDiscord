@@ -15,6 +15,7 @@ internal static class ConnectedSource
     Polled<string> channel = session.Channel;
     Polled<bool> chat = session.HasChat;
     Polled<int> pictures = session.Pictures;
+    Polled<bool> unopened = session.UnopenedVoice;
     State<bool> open = new(false);
     return HStack(
       8,
@@ -36,7 +37,7 @@ internal static class ConnectedSource
                 .Disabled(() => !ConnectionRules.CanChoose(status.Value))
                 .Popover(open.ToBinding(), () => ChannelList.Body(session, commands, text, () => open.Value = false, 520, 380))
           ),
-          Text(() => text.Doing(status.Value, chat.Value))
+          Text(() => text.Doing(status.Value, chat.Value, unopened.Value))
             .Font(Font.Caption.Sized(13))
             .Foreground(Colors.Muted)
             .LineLimit(1)

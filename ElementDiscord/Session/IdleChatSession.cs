@@ -24,6 +24,7 @@ internal sealed class IdleChatSession : IChatSession
   public string ChannelId => "";
   public string ChannelName => "";
   public string ServerName => "";
+  public bool UnopenedVoice => false;
   public NamedItem[] Servers => Array.Empty<NamedItem>();
   public NamedItem[] Channels => Array.Empty<NamedItem>();
   public string Server => "";

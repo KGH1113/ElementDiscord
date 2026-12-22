@@ -32,6 +32,7 @@ internal sealed class ChatSession : IChatSession, IDisposable
   public string ChannelId { get; private set; }
   public string ChannelName { get; private set; }
   public string ServerName => _connection?.ServerName ?? "";
+  public bool UnopenedVoice => _connection?.UnopenedVoice == true;
   public string Server => _connection?.Server ?? "";
   public long NowMs => Playing ? _replay.NowMs : _liveMs;
   public bool ReplayAvailable => _replay.Available;

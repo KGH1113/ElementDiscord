@@ -16,6 +16,9 @@ internal interface IDiscordConnection : IDisposable
 
   // The name of the server it is in, likewise.
   string ServerName { get; }
+
+  // A voice channel's chat whose past messages Discord gives once the player has opened it there.
+  bool UnopenedVoice { get; }
   NamedItem[] Servers { get; }
 
   // The server browsed last, or the one the channel being read is in; empty until either is known.

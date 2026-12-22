@@ -67,7 +67,7 @@ internal sealed class DiscordConnection : IDiscordConnection
     _dial = dial;
     _log = log;
     _tokens = new TokenKeeper(clientId, endpoint, tokens, next => Interlocked.Exchange(ref _newTokens, next));
-    _reader = new ChannelReader(Queue);
+    _reader = new ChannelReader(Queue, log);
     _signIn = tokens == null;
     if (_signIn)
       _state = (int)ConnectionState.SigningIn;
@@ -77,6 +77,7 @@ internal sealed class DiscordConnection : IDiscordConnection
   public ConnectionState State => (ConnectionState)_state;
   public string ChannelName => _channelName;
   public string ServerName => _serverName;
+  public bool UnopenedVoice => _reader.UnopenedVoice;
   public NamedItem[] Servers => _servers;
   public string Server => _wantedServer;
   public NamedItem[] Channels => _channels is { } found && found.Server == _wantedServer ? found.Items : null;
@@ -271,6 +272,9 @@ internal sealed class DiscordConnection : IDiscordConnection
       return Array.Empty<NamedItem>();
     }
   }
+
+  internal static bool IsVoice(JToken type) =>
+    type is JValue { Type: JTokenType.Integer } kind && (long)kind is VoiceChannel or StageChannel;
 
   // Null for a channel without a chat.
   private static NamedItem ReadChannel(JObject item, string id, string name)

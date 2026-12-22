@@ -21,6 +21,9 @@ internal interface IChatSession
 
   // Empty until Discord says.
   string ServerName { get; }
+
+  // The past messages come once the player opens this voice channel's chat in Discord.
+  bool UnopenedVoice { get; }
   NamedItem[] Servers { get; }
 
   // The channels of the server browsed; null while they are on their way.

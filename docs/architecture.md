@@ -56,7 +56,8 @@ units (800 by 400 for each picture), so a new picture needs new marks.
   channel's page, and does so again after each reconnect, so nothing falls between. `MessageWindow` drops
   repeats and does not bring deleted messages back.
 - Discord answers GET_CHANNEL with the messages it already holds and only then fetches the newest, so `ChannelReader`
-  asks again a moment later. For a voice channel it fetches nothing.
+  asks again a moment later. For a voice channel it fetches nothing, so the question is repeated until the
+  player has opened that chat in Discord (`UnopenedVoice`).
 - A forwarded message comes without its words or pictures. `MessageReader` marks it (`ChatNote`); a message a person
   sent that holds nothing readable is marked too, so none goes missing silently.
 - `messages.read` and `rpc` are limited by Discord for apps it has not approved. The app's owner uses their own.

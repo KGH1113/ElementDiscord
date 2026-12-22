@@ -151,7 +151,7 @@ internal static class ConnectGuide
 
   [Pure]
   private static string Said(ConnectionText text, ConnectionState status) =>
-    text.Problem(status) is { Length: > 0 } problem ? problem : text.Doing(status, true);
+    text.Problem(status) is { Length: > 0 } problem ? problem : text.Doing(status, true, false);
 
   private static View Foot(ConnectionParts parts, GuideStep step)
   {

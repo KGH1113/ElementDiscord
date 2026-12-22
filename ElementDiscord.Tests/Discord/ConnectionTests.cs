@@ -27,6 +27,7 @@ internal static class ConnectionTests
       return;
     ReadsAndReconnects();
     ChecksErrors();
+    WaitsForVoice();
     RenewsTokens();
     StopsAtOnce();
     Console.WriteLine("PASS  Subscribe, page, events, ping, reconnect, refusals, renewal and an immediate stop");
@@ -102,6 +103,18 @@ internal static class ConnectionTests
     Until(() => Next(connection).Channel == Other, "another channel");
     lock (discord.Subscribed)
       Check(discord.Subscribed.Count == 3 && discord.Subscribed.All(name => name.StartsWith(Other)), "The old one is let go");
+  }
+
+  private static void WaitsForVoice()
+  {
+    using var discord = new FakeDiscord { Voice = true };
+    using var connection = Connect(discord, Token("good"), General);
+    Until(() => connection.State == ConnectionState.Live && connection.UnopenedVoice, "a voice chat nobody opened");
+    // Past every timed question, the player opens the chat in Discord.
+    System.Threading.Thread.Sleep(6500);
+    discord.History = new JArray(FakeDiscord.Message(11, "earlier"));
+    Until(() => connection.TryTake(out MessageChange page) && page.Lines is { Length: 1 }, "its past messages", 5000);
+    Check(!connection.UnopenedVoice, "Nothing more to open");
   }
 
   private static void ChecksErrors()

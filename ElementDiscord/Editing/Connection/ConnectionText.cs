@@ -33,12 +33,16 @@ internal sealed class ConnectionText
 
   // Beside the channel: what it is doing, in a few words. Live says so with the lamp.
   [Pure]
-  public string Doing(ConnectionState status, bool chat) =>
+  public string Doing(ConnectionState status, bool chat, bool unopenedVoice) =>
     status switch
     {
       ConnectionState.SigningIn => _l("브라우저에서 로그인해 주세요", "Finish signing in in your browser"),
       ConnectionState.Connecting => _l("연결 중…", "Connecting…"),
       ConnectionState.Retrying => _l("다시 연결하는 중…", "Reconnecting…"),
+      ConnectionState.Live when !chat && unopenedVoice => _l(
+        "Discord에서 이 채팅을 열면 지난 메시지가 보여요",
+        "Open this chat in Discord to see its past messages"
+      ),
       ConnectionState.Live when !chat => _l("새 메시지 대기 중", "Waiting for a message"),
       _ => "",
     };

@@ -20,6 +20,7 @@ internal sealed class ConnectionStatus
   // Null while they are on their way.
   public Polled<NamedItem[]> Channels { get; private set; }
   public Polled<bool> HasChat { get; private set; }
+  public Polled<bool> UnopenedVoice { get; private set; }
   public Polled<int> Pictures { get; private set; }
 
   public static ConnectionStatus Poll<T>(EditorViewModel<T> vm)
@@ -34,6 +35,7 @@ internal sealed class ConnectionStatus
       Servers = vm.Poll(() => CurrentChat.Session.Servers),
       Channels = vm.Poll(() => CurrentChat.Session.Channels),
       HasChat = vm.Poll(() => CurrentChat.Session.Display.Length != 0),
+      UnopenedVoice = vm.Poll(() => CurrentChat.Session.UnopenedVoice),
       Pictures = vm.Poll(() => CurrentPictures.Revision),
     };
 }

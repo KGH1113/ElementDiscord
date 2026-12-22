@@ -18,9 +18,19 @@ internal sealed class ChannelReader
 
   private static readonly int[] AgainMs = { 1500, 6000 };
 
+  // Discord never fetches a voice channel's chat for an app; it has it once the player opens that chat there.
+  // Asking costs Discord nothing then, so it goes on until there is something.
+  private const int VoiceAgainMs = 3000;
+
   private readonly Action<MessageChange> _changed;
+  private readonly Action<string> _log;
+  private bool _voice;
+
+  // The game thread reads it.
+  private volatile bool _unopenedVoice;
   private readonly Stopwatch _sinceOpened = new();
   private int _asked;
+  private bool _told;
   private string _selfId = "";
 
   // Empty while nothing is read.
@@ -30,7 +40,18 @@ internal sealed class ChannelReader
   // The server the channel is in; empty when Discord did not say.
   public string Server { get; private set; } = "";
 
-  public ChannelReader(Action<MessageChange> changed) => _changed = changed;
+  // A voice channel whose past messages come only when the player opens its chat in Discord.
+  public bool UnopenedVoice
+  {
+    get => _unopenedVoice;
+    private set => _unopenedVoice = value;
+  }
+
+  public ChannelReader(Action<MessageChange> changed, Action<string> log)
+  {
+    _changed = changed;
+    _log = log;
+  }
 
   public void Identify(string selfId) => _selfId = selfId;
 
@@ -43,8 +64,10 @@ internal sealed class ChannelReader
     JToken data = rpc.Command("GET_CHANNEL", Of(channel));
     Name = ChatText.Clean(MessageReader.Text(data, "name"), 100);
     Server = MessageReader.Text(data, "guild_id");
+    _voice = DiscordConnection.IsVoice((data as JObject)?["type"]);
     Page(data);
     _asked = 0;
+    _told = false;
     _sinceOpened.Restart();
   }
 
@@ -52,9 +75,19 @@ internal sealed class ChannelReader
   // for itself. So the page is asked for again once they should have come.
   public void Refresh(RpcClient rpc)
   {
-    if (Channel.Length == 0 || _asked == AgainMs.Length || _sinceOpened.ElapsedMilliseconds < AgainMs[_asked])
+    if (Channel.Length == 0)
       return;
-    _asked++;
+    if (_asked < AgainMs.Length)
+    {
+      if (_sinceOpened.ElapsedMilliseconds < AgainMs[_asked])
+        return;
+      if (++_asked == AgainMs.Length)
+        _sinceOpened.Restart();
+    }
+    else if (UnopenedVoice && _sinceOpened.ElapsedMilliseconds >= VoiceAgainMs)
+      _sinceOpened.Restart();
+    else
+      return;
     try
     {
       Page(rpc.Command("GET_CHANNEL", Of(Channel)));
@@ -67,14 +100,24 @@ internal sealed class ChannelReader
 
   private void Page(JToken data)
   {
-    if (MessageReader.ReadPage((data as JObject)?["messages"], _selfId) is { } page)
+    var given = (data as JObject)?["messages"] as JArray;
+    UnopenedVoice = _voice && given is not { Count: > 0 };
+    ChatLine[] page = MessageReader.ReadPage(given, _selfId);
+    if (page != null)
       _changed(MessageChange.Page(Channel, page));
+    // Never what they say or where.
+    if (_asked == AgainMs.Length && page is not { Length: > 0 } && !_told)
+    {
+      _told = true;
+      _log("No past messages: Discord gave " + (given?.Count.ToString() ?? "none") + (_voice ? " for a voice channel." : " for a text channel."));
+    }
   }
 
   public void Close(RpcClient rpc)
   {
     string channel = Channel;
     Channel = Name = Server = "";
+    UnopenedVoice = false;
     if (channel.Length == 0)
       return;
     foreach (string name in Events)

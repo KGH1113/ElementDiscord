@@ -334,6 +334,11 @@ namespace Element.Editor
         Save("uncovered");
         NamedItem decorated = _connection.Channels[4];
         _session.Choose(decorated);
+        _connection.UnopenedVoice = true;
+        Apply();
+        Shows(L("Discord에서 이 채팅을 열면", "Open this chat in Discord"));
+        Save("unopened");
+        _connection.UnopenedVoice = false;
         _connection.Changes.Enqueue(MessageChange.Page(decorated.Id, rich));
         for (int i = 0; i < 12; i++)
           Apply();
@@ -529,6 +534,7 @@ namespace Element.Editor
       public ConnectionState State { get; set; }
       public string ChannelName => "";
       public string ServerName => "Element";
+      public bool UnopenedVoice { get; set; }
       public NamedItem[] Servers { get; } =
       {
         new(Home, "Element", "https://cdn.discordapp.com/icons/1/a.png"),
