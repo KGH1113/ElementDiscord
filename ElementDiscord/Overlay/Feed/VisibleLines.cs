@@ -21,6 +21,9 @@ internal sealed class VisibleLines
   private long _from = long.MinValue;
   private long _until = long.MaxValue;
 
+  /// <summary>When the first of the picked messages grows too old; <see cref="long.MaxValue"/> for never.</summary>
+  public long NextExpiry => _until;
+
   /// <summary>The messages of the last <see cref="Pick"/>, oldest first, until <see cref="Forget"/>.</summary>
   public ChatLine[] Lines => _lines;
 

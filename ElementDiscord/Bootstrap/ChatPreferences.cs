@@ -37,6 +37,12 @@ internal sealed class ChatPreferences : IChatPreferences
     set => Write("ChannelName", value);
   }
 
+  public bool SaveChatInReplays
+  {
+    get => Read("SaveChatInReplays") == "1";
+    set => Write("SaveChatInReplays", value ? "1" : "");
+  }
+
   private static string Read(string name) => PlayerPrefs.GetString("ElementDiscord." + name, "");
 
   private void Write(string name, string value, bool now = false)

@@ -4,7 +4,7 @@
   "Author": "impl",
   "Version": "0.1.0",
   "ManagerVersion": "0.27.0",
-  "LoadAfter": ["Element"],
+  "LoadAfter": ["Element", "TUFReplay"],
   "AssemblyName": "ElementDiscord.dll",
   "EntryMethod": "ElementDiscord.Main.Load"
 }

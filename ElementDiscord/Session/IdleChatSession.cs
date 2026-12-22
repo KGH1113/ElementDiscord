@@ -12,6 +12,14 @@ internal sealed class IdleChatSession : IChatSession
 
   public string ClientId => "";
   public bool Active => false;
+  public bool ReplayAvailable => false;
+  public bool Playing => false;
+  public bool LimitReached => false;
+  public bool Record
+  {
+    get => false;
+    set { }
+  }
   public ConnectionState Status => ConnectionState.Idle;
   public string ChannelId => "";
   public string ChannelName => "";
@@ -28,4 +36,6 @@ internal sealed class IdleChatSession : IChatSession
   public void Browse(string server) { }
 
   public void Choose(NamedItem channel) { }
+
+  public void Expire() { }
 }

@@ -12,4 +12,7 @@ internal interface IChatPreferences
   // The channel to read and its name; empty when none is chosen.
   string Channel { get; set; }
   string ChannelName { get; set; }
+
+  // Off until the player turns it on: a channel may be private and a replay is shared.
+  bool SaveChatInReplays { get; set; }
 }

@@ -13,6 +13,7 @@ internal static class SourceSwitch
   {
     Polled<bool> chat = status.HasChat;
     Polled<bool> asked = status.SampleAsked;
+    Polled<bool> replaying = status.Replaying;
     return HStack(
         0,
         // The sample shows whenever there is no chat, and whenever the player asks for it.
@@ -33,7 +34,7 @@ internal static class SourceSwitch
             )
           ),
         Button(
-            Text(vm.L("실시간", "Live"))
+            Text(() => replaying.Value ? vm.L("리플레이", "Replay") : vm.L("실시간", "Live"))
               .Font(Font.Caption.Sized(13))
               .LineLimit(1)
               .Foreground(() =>

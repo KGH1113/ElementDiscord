@@ -42,8 +42,10 @@ internal static class ChatBody
       );
   }
 
+  // A replay does not say which channel its messages are from, and the one read now may be another.
   private static string ChannelOf(bool preview, bool korean) =>
-    CurrentChat.Session.ChannelName is { Length: > 0 } name ? name
+    CurrentChat.Session.Playing ? ""
+    : CurrentChat.Session.ChannelName is { Length: > 0 } name ? name
     : preview ? ChatSamples.Channel(korean)
     : "";
 

@@ -12,6 +12,7 @@ internal sealed class StageStatus
   public Polled<bool> HasChat { get; private set; }
   public Polled<bool> SampleAsked { get; private set; }
   public Polled<bool> Arriving { get; private set; }
+  public Polled<bool> Replaying { get; private set; }
 
   public static StageStatus Poll<T>(EditorViewModel<T> vm, ChatStage stage)
     where T : class, new() =>
@@ -20,5 +21,6 @@ internal sealed class StageStatus
       HasChat = vm.Poll(() => CurrentChat.Session.Display.Length != 0),
       SampleAsked = vm.Poll(() => stage.Sample),
       Arriving = vm.Poll(() => stage.Playing),
+      Replaying = vm.Poll(() => CurrentChat.Session.Playing),
     };
 }

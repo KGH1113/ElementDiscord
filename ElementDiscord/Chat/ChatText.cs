@@ -8,7 +8,18 @@ internal static class ChatText
   // Everything people write passes here once, on the worker.
   // Keep the ordinary path allocation free. Do not allow TMP tags, hard line breaks,
   // escaped control strings, unpaired surrogates or direction overrides.
-  public static string Clean(string source, int max)
+  public static string Clean(string source, int max) => Clean(source, max, false);
+
+  // For a message read back from a replay: the same, but its mentions stay marked, and none is left open.
+  public static string CleanMessage(string source, int max)
+  {
+    string clean = Clean(source, max, true);
+    return clean.LastIndexOf(ChatLine.MentionStart) > clean.LastIndexOf(ChatLine.MentionEnd)
+      ? clean + ChatLine.MentionEnd
+      : clean;
+  }
+
+  private static string Clean(string source, int max, bool marks)
   {
     if (string.IsNullOrEmpty(source) || max <= 0)
       return "";
@@ -31,6 +42,7 @@ internal static class ChatText
         '<' => '‹',
         '>' => '›',
         '\\' => '＼',
+        ChatLine.MentionStart or ChatLine.MentionEnd when marks => c,
         >= '\uE000' and <= '\uF8FF' => ' ', // private use: ChatLine's mention marks
         '\u2028' or '\u2029' or '\u200B' or '\u200E' or '\u200F' or '\uFEFF' => ' ',
         >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069' => ' ',

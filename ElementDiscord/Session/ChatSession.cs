@@ -21,7 +21,9 @@ internal sealed class ChatSession : IChatSession, IDisposable
   private readonly Connect _connect;
   private readonly Action<string> _openAddress;
   private readonly Attention _attention;
+  private readonly IChatReplay _replay;
   private readonly MessageWindow _window = new();
+  private long _liveMs;
   private IDiscordConnection _connection;
   private DiscordTokens _tokens;
   private bool _disposed;
@@ -30,7 +32,19 @@ internal sealed class ChatSession : IChatSession, IDisposable
   public string ChannelId { get; private set; }
   public string ChannelName { get; private set; }
   public string Server { get; private set; } = "";
-  public long NowMs { get; private set; }
+  public long NowMs => Playing ? _replay.NowMs : _liveMs;
+  public bool ReplayAvailable => _replay.Available;
+  public bool Playing => _replay.Playing;
+  public bool LimitReached => _replay.LimitReached;
+  public bool Record
+  {
+    get => _replay.Record;
+    set
+    {
+      if (_replay.Record != value)
+        _replay.Record = _preferences.SaveChatInReplays = value;
+    }
+  }
 
   // Without a connection a sign-in still counts: it opens once something shows the chat.
   public bool Active =>
@@ -43,7 +57,7 @@ internal sealed class ChatSession : IChatSession, IDisposable
   public NamedItem[] Servers => _connection?.Servers ?? Array.Empty<NamedItem>();
   public NamedItem[] Channels => Server.Length == 0 ? Array.Empty<NamedItem>() : _connection?.Channels;
 
-  // The messages without telling the session they are looked at.
+  // The channel's messages, whether or not a replay plays, without telling the session they are looked at.
   public ChatLine[] Lines => _window.Lines;
 
   public ChatLine[] Display
@@ -51,13 +65,21 @@ internal sealed class ChatSession : IChatSession, IDisposable
     get
     {
       _attention.Viewed();
-      return _window.Lines;
+      return Playing ? _replay.Display : _window.Lines;
     }
   }
 
-  public ChatSession(IChatPreferences preferences, bool placed, Connect connect, Action<string> openAddress)
+  public ChatSession(
+    IChatPreferences preferences,
+    IChatReplay replay,
+    bool placed,
+    Connect connect,
+    Action<string> openAddress
+  )
   {
     _preferences = preferences;
+    _replay = replay;
+    _replay.Record = preferences.SaveChatInReplays;
     _connect = connect;
     _openAddress = openAddress;
     _attention = new Attention(placed);
@@ -70,7 +92,10 @@ internal sealed class ChatSession : IChatSession, IDisposable
   // Everything remembered stays for the next session.
   public void Dispose()
   {
+    if (_disposed)
+      return;
     Close();
+    _replay.Dispose();
     _disposed = true;
   }
 
@@ -111,9 +136,11 @@ internal sealed class ChatSession : IChatSession, IDisposable
       return;
     ChannelId = _preferences.Channel = channel.Id;
     ChannelName = _preferences.ChannelName = channel.Name;
-    _window.Clear();
+    Clear();
     _connection.Choose(channel.Id);
   }
+
+  public void Expire() => _replay.Expire();
 
   public void PlacementChanged(bool placed) => _attention.Placed = placed;
 
@@ -121,11 +148,14 @@ internal sealed class ChatSession : IChatSession, IDisposable
 
   public void Tick(long nowMs)
   {
-    NowMs = nowMs;
+    if (_disposed)
+      return;
+    _liveMs = nowMs;
+    _replay.Tick(nowMs);
     _attention.Advance(nowMs);
     if (_connection == null)
     {
-      if (_disposed || _tokens == null || !_attention.Wanted)
+      if (_tokens == null || !_attention.Wanted)
         return;
       _connection = _connect(ClientId, _tokens, ChannelId);
     }
@@ -145,15 +175,6 @@ internal sealed class ChatSession : IChatSession, IDisposable
     Deliver();
   }
 
-  // Shows messages as if a connection had delivered them.
-  internal void Publish(params MessageChange[] changes)
-  {
-    foreach (MessageChange change in changes)
-      _window.Apply(change);
-    if (_window.Changed)
-      _window.Publish(NowMs);
-  }
-
   private void Deliver()
   {
     for (int i = 0; i < ChangesPerTick && _connection.TryTake(out MessageChange change); i++)
@@ -161,7 +182,16 @@ internal sealed class ChatSession : IChatSession, IDisposable
       if (change.Channel == ChannelId)
         _window.Apply(change);
     if (_window.Changed)
-      _window.Publish(NowMs);
+      _replay.Publish(_window.Publish(_liveMs), _liveMs);
+  }
+
+  // Publishes nothing when there is nothing to take away.
+  private void Clear()
+  {
+    bool shown = _window.Lines.Length != 0;
+    _window.Clear();
+    if (shown)
+      _replay.Publish(_window.Lines, _liveMs);
   }
 
   private void Rename(string name)
@@ -182,6 +212,6 @@ internal sealed class ChatSession : IChatSession, IDisposable
     _connection?.Dispose();
     _connection = null;
     Server = "";
-    _window.Clear();
+    Clear();
   }
 }

@@ -1,3 +1,4 @@
+using ElementDiscord.Editing.Connection;
 using ElementDiscord.Overlay.Body;
 using ElementDiscord.Overlay.Settings;
 using ElementKit;
@@ -6,7 +7,7 @@ using static ElementUI.UI;
 
 namespace ElementDiscord.Editing.Window;
 
-// The window's bottom bar: what the scenes show.
+// The window's bottom bar: what the scenes show, and what a replay keeps.
 internal static class ChatFoot
 {
   public static View Body(EditorViewModel<ChatSettings> vm, ChatStage stage)
@@ -16,7 +17,8 @@ internal static class ChatFoot
         8,
         SourceSwitch.Body(vm, stage, status),
         SamplePlayButton.Body(vm, stage, status),
-        Spacer()
+        Spacer(),
+        ReplaySwitch.Body(vm)
       )
       .Padding(new Insets(0, 10, 0, 12))
       .Frame(maxWidth: float.PositiveInfinity, height: ChatChrome.FootHeight);

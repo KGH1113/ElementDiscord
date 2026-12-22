@@ -94,7 +94,7 @@ namespace Element.Editor
       bool ko = language == SystemLanguage.Korean;
       string L(string korean, string english) => ko ? korean : english;
       _connection = new PreviewConnection();
-      _session = new ChatSession(new PreviewPreferences(), true, (_, _, _) => _connection, _ => { });
+      _session = new ChatSession(new PreviewPreferences(), new PreviewReplay(), true, (_, _, _) => _connection, _ => { });
       CurrentChat.Session = _session;
       var pictures = new AvatarPictures(new PreviewAvatars());
       CurrentAvatars.Pictures = pictures;
@@ -191,6 +191,14 @@ namespace Element.Editor
         Shows(L("Discord 앱 만들기", "Create a Discord app"));
         Assert(Words(PreviewBody(screen)).Any(word => word.Contains(ChatSamples.For(ko)[^1].Text)), "The sample");
         Save("setup");
+        string saving = L("이름·채팅을 리플레이에 저장", "Save names and chat in replays");
+        Assert(!_session.Record, "Replays keep nothing until asked");
+        Press(ButtonWith(saving));
+        Apply();
+        Assert(_session.Record, "The replay switch");
+        Save("recording");
+        Press(ButtonWith(saving));
+        Apply();
         foreach (var (tab, file) in new[] { ("글자", "text"), ("이름", "names"), ("배경", "panel") })
         {
           string label = ko ? tab : file == "text" ? "Text" : file == "names" ? "Names" : "Panel";
@@ -333,12 +341,31 @@ namespace Element.Editor
       clock = now;
     }
 
+    private sealed class PreviewReplay : IChatReplay
+    {
+      public bool Available => true;
+      public bool Playing => false;
+      public bool LimitReached => false;
+      public bool Record { get; set; }
+      public ChatLine[] Display => Array.Empty<ChatLine>();
+      public long NowMs => 0;
+
+      public void Tick(long liveMs) { }
+
+      public void Publish(ChatLine[] lines, long liveMs) { }
+
+      public void Expire() { }
+
+      public void Dispose() { }
+    }
+
     private sealed class PreviewPreferences : IChatPreferences
     {
       public string ClientId { get; set; } = "";
       public string Tokens { get; set; } = "";
       public string Channel { get; set; } = "";
       public string ChannelName { get; set; } = "";
+      public bool SaveChatInReplays { get; set; }
     }
 
     private sealed class PreviewConnection : IDiscordConnection

@@ -38,7 +38,7 @@ internal sealed class SamplePlayback
     if (_pages == null)
       return null;
     long elapsed = CurrentChat.Session.NowMs - _startMs;
-    if (elapsed < 0 || elapsed >= _pages.Length * StepMs)
+    if (elapsed < 0 || elapsed >= _pages.Length * StepMs || CurrentChat.Session.Playing)
     {
       _pages = null;
       return null;

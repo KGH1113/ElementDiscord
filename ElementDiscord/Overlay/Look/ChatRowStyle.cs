@@ -30,11 +30,7 @@ internal static class ChatRowStyle
     settings.RoleColors && line != null && line.Color >= 0 ? Rgb(line.Color) : settings.NameColor;
 
   /// <summary>The default picture's color, the one Discord gives this account.</summary>
-  public static Color AvatarFill(ChatLine line) =>
-    line != null && ulong.TryParse(line.AuthorId, out ulong id)
-      // An account's ID starts with the time it was made; a sample's is a small number.
-      ? Defaults[(id >> 22 == 0 ? id : id >> 22) % (ulong)Defaults.Length]
-      : Defaults[0];
+  public static Color AvatarFill(ChatLine line) => Defaults[line?.Tint ?? 0];
 
   /// <summary>What stands in a default picture: the first letter of the name.</summary>
   public static string Letter(string name) =>

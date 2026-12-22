@@ -9,6 +9,12 @@ internal interface IChatSession
 
   // Signed in or signing in, so the bar shows the source rather than the field.
   bool Active { get; }
+  bool ReplayAvailable { get; }
+
+  // A replay is on, so Display and NowMs are its own.
+  bool Playing { get; }
+  bool LimitReached { get; }
+  bool Record { get; set; }
   ConnectionState Status { get; }
   string ChannelId { get; }
   string ChannelName { get; }
@@ -29,4 +35,7 @@ internal interface IChatSession
   void SignOut();
   void Browse(string server);
   void Choose(NamedItem channel);
+
+  // The element hid its oldest messages as old: a recorded run keeps the moment.
+  void Expire();
 }

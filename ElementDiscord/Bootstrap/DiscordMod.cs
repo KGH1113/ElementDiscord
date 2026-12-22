@@ -4,6 +4,7 @@ using ElementDiscord.Discord.Avatars;
 using ElementDiscord.Discord.Client;
 using ElementDiscord.Discord.Ipc;
 using ElementDiscord.Overlay.Avatars;
+using ElementDiscord.Replay;
 using ElementDiscord.Session;
 using UnityEngine;
 
@@ -28,6 +29,7 @@ internal sealed class DiscordMod
     {
       _session = new ChatSession(
         new ChatPreferences(_warn),
+        new ChatReplay(_warn),
         OverlayPlacement.HasPlacedOverlay(),
         (clientId, tokens, channel) =>
           new DiscordConnection(clientId, tokens, channel, _endpoint, PipeDialer.Dial, _warn),

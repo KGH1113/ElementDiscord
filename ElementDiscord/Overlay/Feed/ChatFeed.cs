@@ -15,6 +15,8 @@ internal sealed class ChatFeed
   private readonly ChatSlots _slots = new();
   private bool _fade;
 
+  public long NextExpiry => _window.NextExpiry;
+
   /// <param name="display">The chat, oldest first; its messages are only read.</param>
   /// <param name="nowMs">The clock <see cref="ChatLine.ArrivedMs"/> is on.</param>
   /// <param name="rows">How many messages show at most.</param>

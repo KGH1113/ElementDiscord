@@ -30,5 +30,12 @@ internal sealed class ChatLine
   public DateTime Sent;
   public long ArrivedMs;
 
+  // How many default pictures Discord has, and which one it gives this author. An account's ID starts with the
+  // time it was made; a sample's or a replay's is a small number.
+  public const int Tints = 6;
+
+  public int Tint =>
+    ulong.TryParse(AuthorId, out ulong id) ? (int)((id >> 22 == 0 ? id : id >> 22) % Tints) : 0;
+
   public ChatLine Clone() => (ChatLine)MemberwiseClone();
 }

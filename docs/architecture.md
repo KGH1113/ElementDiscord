@@ -16,6 +16,7 @@ because the Unity preview copies the sources flat.
 | `Discord/Messages/` | reading message objects, the window of newest messages | `Chat` |
 | `Discord/Avatars/` | downloading pictures | `Chat` |
 | `Discord/Client/` | the worker that keeps one app connected | `Chat`, `Discord` |
+| `Replay/` | chat in TUFReplay's replays, as in ElementChat | `Chat`, `Session`'s `IChatReplay` |
 | `Session/` | what is shown now and what is remembered | `Chat`, `Discord/Auth`, `Client`, `Messages` |
 | `Overlay/` | the element: `Settings`, `Look`, `Feed`, `Avatars`, `Body` | `Chat`, `Session` |
 | `Editing/` | the editing screen and toolbar | `Chat`, `Session`, `Overlay`, `DiscordApp` |
@@ -44,10 +45,18 @@ change the two together.
   repeats and does not bring deleted messages back.
 - `messages.read` and `rpc` are limited by Discord for apps it has not approved. The app's owner uses their own.
 
+## Replays
+
+- Recording is off until the player turns it on. `ReplayRecorder` never writes a message that was there before that.
+- `ReplayLine` holds no Discord ID, picture or channel name. `Tint` stands in for the account.
+- A replay may come from a stranger, so `ReplayPlayer` bounds every field and cleans every text again.
+
 ## Contracts that must not change
 
 - `ElementDiscord.Main.Load` and the element key `discord-chat`.
-- The PlayerPrefs keys `ElementDiscord.ClientId`, `.Tokens`, `.Channel` and `.ChannelName`.
+- The PlayerPrefs keys `ElementDiscord.ClientId`, `.Tokens`, `.Channel`, `.ChannelName` and `.SaveChatInReplays`.
+- The ReplayApi provider ID `ElementDiscord`, and the names and members of `ReplayPage`, `ReplayLine`, `ReplayDelta` and
+  `ReplayExpiry`: saved replays find events by class name.
 - `DiscordApp.RedirectUri`: players have registered it with their apps.
 - The names of `ChatSettings`' public fields. Colors there are `UnityEngine.Color`, because the game's
   JsonUtility leaves ElementKit's `Paint` out of a save.

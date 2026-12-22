@@ -9,4 +9,5 @@ internal sealed class MemoryPreferences : IChatPreferences
   public string Tokens { get; set; } = "";
   public string Channel { get; set; } = "";
   public string ChannelName { get; set; } = "";
+  public bool SaveChatInReplays { get; set; }
 }

@@ -95,4 +95,32 @@ internal sealed class ConnectionText
       ),
       _ => "",
     };
+
+  // The replay switch's own words: they name what is saved, since a shared replay shows it.
+  [Pure]
+  public string Saving(bool ready, bool full) =>
+    !ready ? _l("TUFReplay가 있으면 리플레이에 저장", "Replays save chat with TUFReplay")
+    : full ? _l("이번 시도의 저장 한도에 도달", "This run's recording is full")
+    : _l("이름·채팅을 리플레이에 저장", "Save names and chat in replays");
+
+  [Pure]
+  public string SavingHint(bool ready, bool saves, bool full)
+  {
+    if (!ready)
+      return _l(
+        "TUFReplay 1.4.1 이상을 켜면 채팅도 리플레이에 저장할 수 있어요",
+        "Turn on TUFReplay 1.4.1 or later to save chat in replays"
+      );
+    if (full)
+      return _l(
+        "이번 시도는 더 저장하지 않아요. 다음 시도부터 다시 저장해요",
+        "Nothing more is saved this run. The next run records again"
+      );
+    if (saves)
+      return _l(
+        "공유한 리플레이에는 사람들의 이름과 메시지도 보여요. 모든 채팅 요소에 바로 적용돼요",
+        "A shared replay shows people's names and messages. Applies to every chat element at once"
+      );
+    return _l("새 채팅은 리플레이에 저장하지 않아요", "New messages stay out of replays");
+  }
 }

@@ -48,6 +48,9 @@ internal static class ChatChrome
   /// <summary>Nothing: a ring that isn't drawn, a segment that isn't picked.</summary>
   public static readonly UiColor None = new Color(0f, 0f, 0f, 0f);
 
+  private static readonly UiColor TrackOff = new Color(.44f, .44f, .46f, 1f);
+  private static readonly UiColor KnobOff = new Color(.96f, .96f, .96f, 1f);
+
   /// <summary>The server or channel that is picked, in the list of them.</summary>
   public static readonly UiColor Picked = new Color(1f, 1f, 1f, .08f);
 
@@ -62,6 +65,25 @@ internal static class ChatChrome
   public static View SmallButton(string label, Action action) =>
     Button(Text(label).Font(Font.Caption.Sized(12.5f)).LineLimit(1).Frame(height: 28), action, ButtonStyle.Plain)
       .ButtonStyle(new ButtonSurfaceStyle(Raised, 8, new Insets(0, 11)));
+
+  /// <summary>
+  /// Element's switch as its property rows draw it: a track with a knob at its
+  /// on or off end. It only shows <paramref name="on"/>; the row around it takes the click.
+  /// </summary>
+  public static View Knob(Polled<bool> on) =>
+    ZStack(
+        Alignment.Leading,
+        Capsule().Fill(() => on.Value ? Colors.Surface : TrackOff).Frame(width: 30, height: 18),
+        // On, the track is the surface tinted with the accent, as Element's main buttons are.
+        Capsule().Fill(Colors.Accent).Frame(width: 30, height: 18).Opacity(() => on.Value ? .13f : 0f),
+        Circle()
+          .Fill(() => on.Value ? Colors.Accent : KnobOff)
+          .Frame(width: 10, height: 10)
+          .Offset(x: () => on.Value ? 16f : 4f)
+      )
+      .Frame(width: 30, height: 18)
+      .Animation(Motion.EaseOut(.16f), value: () => on.Value)
+      .AllowsHitTesting(false);
 
   /// <summary>
   /// A play mark: the right half of a square stood on its corner, since a

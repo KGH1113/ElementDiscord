@@ -54,14 +54,38 @@ internal static class ChatSessionTests
     public void Dispose() => Disposed = true;
   }
 
+  private sealed class Replay : IChatReplay
+  {
+    public ChatLine[] Published = Array.Empty<ChatLine>();
+    public bool Available => true;
+    public bool Playing { get; set; }
+    public bool LimitReached => false;
+    public bool Record { get; set; } = true;
+    public ChatLine[] Display { get; } = { new ChatLine { Text = "replayed" } };
+    public long NowMs => 42;
+    public bool Disposed;
+
+    public void Tick(long liveMs) { }
+
+    public void Publish(ChatLine[] lines, long liveMs) => Published = lines;
+
+    public void Expire() { }
+
+    public void Dispose() => Disposed = true;
+  }
+
   public static void Run()
   {
     var preferences = new MemoryPreferences();
     var made = new List<Connection>();
     var opened = new List<string>();
-    ChatSession Make(bool placed) =>
-      new(
+    var replays = new List<Replay>();
+    ChatSession Make(bool placed)
+    {
+      replays.Add(new Replay());
+      return new(
         preferences,
+        replays[^1],
         placed,
         (_, _, _) =>
         {
@@ -70,6 +94,7 @@ internal static class ChatSessionTests
         },
         opened.Add
       );
+    }
 
     var session = Make(false);
     session.Tick(1000);
@@ -95,6 +120,14 @@ internal static class ChatSessionTests
     session.Tick(60032);
     Check(session.Display.Single().Text == "hi" && session.Display[0].ArrivedMs == 60032, "Queued messages, on the tick");
 
+    Check(!session.Record && !preferences.SaveChatInReplays, "Replays keep nothing until asked");
+    session.Record = true;
+    Check(replays[0].Record && preferences.SaveChatInReplays, "The choice is remembered");
+    Check(replays[0].Published == session.Lines, "The replay sees what shows");
+    replays[0].Playing = true;
+    Check(session.Display[0].Text == "replayed" && session.NowMs == 42 && session.Lines[0].Text == "hi", "A replay takes over");
+    replays[0].Playing = false;
+
     ChatLine[] lines = session.Lines;
     long before = GC.GetAllocatedBytesForCurrentThread();
     for (int i = 0; i < 1000; i++)
@@ -109,7 +142,7 @@ internal static class ChatSessionTests
     Check(made.Count == 2, "Placed again: connected again");
 
     session.Dispose();
-    Check(made[1].Disposed && preferences.Tokens.Length != 0, "The end of a session forgets nothing");
+    Check(made[1].Disposed && replays[0].Disposed && replays[0].Published.Length == 0 && preferences.Tokens.Length != 0, "The end of a session forgets nothing");
     session.Tick(67200);
     Check(made.Count == 2, "An ended session stays ended");
 

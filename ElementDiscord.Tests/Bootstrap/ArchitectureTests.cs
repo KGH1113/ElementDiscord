@@ -15,7 +15,8 @@ internal static class ArchitectureTests
   private static readonly Dictionary<string, string[]> Allowed = new()
   {
     ["Main.cs"] = new[] { "Bootstrap" },
-    ["Bootstrap"] = new[] { "Chat", "Session", "Discord", "Overlay" },
+    ["Bootstrap"] = new[] { "Chat", "Session", "Discord", "Overlay", "Replay" },
+    ["Replay"] = new[] { "Chat", "Session" },
     ["Chat"] = new string[0],
     ["Discord/Ipc"] = new[] { "Chat" },
     ["Discord/Auth"] = new[] { "Chat", "Discord/DiscordFailure" },
@@ -31,6 +32,7 @@ internal static class ArchitectureTests
   // Where a folder may know only one type of another: (folder, other folder, that type).
   private static readonly (string From, string To, string Only)[] Narrow =
   {
+    ("Replay", "Session", "IChatReplay"),
     ("Editing", "Discord/Auth", "DiscordApp"),
   };
 

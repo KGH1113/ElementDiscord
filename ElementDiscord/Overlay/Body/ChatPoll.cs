@@ -27,6 +27,8 @@ internal sealed class ChatPoll
     ChatLine[] chat = CurrentChat.Session.Display;
     long now = CurrentChat.Session.NowMs;
     long hideMs = VisibleLines.HideMs(settings.HideOld, settings.HideAfterSeconds);
+    if (hideMs > 0 && now >= _feed.NextExpiry && !CurrentChat.Session.Playing)
+      CurrentChat.Session.Expire();
     return _feed.Read(chat, now, settings.Rows, hideMs, settings.FadeTop);
   }
 
