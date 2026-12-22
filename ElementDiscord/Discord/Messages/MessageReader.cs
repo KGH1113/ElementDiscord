@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using ElementDiscord.Chat;
+using Newtonsoft.Json.Linq;
+
+namespace ElementDiscord.Discord.Messages;
+
+// Reads Discord's message objects. Worker thread. Nothing in one is trusted to be there or to be of its type.
+internal static class MessageReader
+{
+  private const int MaxName = 40,
+    MaxText = 600;
+
+  // A message with something to show, or null: a join notice, a call, a message this app may not read.
+  public static ChatLine Read(JToken data, string selfId)
+  {
+    ChatLine line = ReadUpdate(data, selfId);
+    if (line == null || line.Name == null || string.IsNullOrEmpty(line.Text))
+      return null;
+    return line;
+  }
+
+  // What an update says: null text or name where it says nothing. Null without an ID.
+  public static ChatLine ReadUpdate(JToken data, string selfId)
+  {
+    if (data is not JObject message || !TryId(message, out ulong id))
+      return null;
+    var author = message["author"] as JObject;
+    string text = MessageText.Read(message, selfId, MaxText, out bool mentioned);
+    var line = new ChatLine
+    {
+      Id = id,
+      Text = text,
+      Mentioned = mentioned,
+      Name = null,
+      Sent = Sent(message, id),
+    };
+    if (author == null)
+      return line;
+    line.AuthorId = Text(author, "id");
+    line.Name = Name(message, author);
+    line.Avatar = AvatarHash(Text(author, "avatar"));
+    line.App = author["bot"] is JValue { Type: JTokenType.Boolean } bot && (bool)bot;
+    line.Color = Color(Text(message, "author_color"));
+    return line;
+  }
+
+  public static bool TryId(JToken data, out ulong id)
+  {
+    id = 0;
+    return ulong.TryParse(Text(data, "id"), NumberStyles.None, CultureInfo.InvariantCulture, out id);
+  }
+
+  // A channel's messages, oldest first whatever order they came in. Null when Discord gave none.
+  public static ChatLine[] ReadPage(JToken messages, string selfId)
+  {
+    if (messages is not JArray array)
+      return null;
+    var lines = new List<ChatLine>();
+    foreach (JToken message in array)
+      if (Read(message, selfId) is { } line)
+        lines.Add(line);
+    lines.Sort((a, b) => a.Id.CompareTo(b.Id));
+    return lines.ToArray();
+  }
+
+  internal static string Text(JToken data, string name) =>
+    (data as JObject)?[name] is JValue { Type: JTokenType.String } value ? (string)value : "";
+
+  // The name in the server, else the display name, else the account's.
+  private static string Name(JObject message, JObject author)
+  {
+    foreach (string name in new[] { Text(message, "nick"), Text(author, "global_name"), Text(author, "username") })
+      if (ChatText.Clean(name, MaxName) is { Length: > 0 } clean)
+        return clean;
+    return "?";
+  }
+
+  // It goes into an address, so only what a hash is made of.
+  private static string AvatarHash(string hash)
+  {
+    if (hash.Length > 64)
+      return "";
+    foreach (char c in hash)
+      if (c is not (>= '0' and <= '9' or >= 'a' and <= 'z' or '_'))
+        return "";
+    return hash;
+  }
+
+  private static int Color(string hex) =>
+    hex.Length == 7
+    && hex[0] == '#'
+    && int.TryParse(hex.Substring(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int color)
+    && color != 0
+      ? color
+      : -1;
+
+  private static DateTime Sent(JObject message, ulong id)
+  {
+    if (
+      DateTimeOffset.TryParse(
+        Text(message, "timestamp"),
+        CultureInfo.InvariantCulture,
+        DateTimeStyles.AssumeUniversal,
+        out DateTimeOffset sent
+      )
+    )
+      return sent.LocalDateTime;
+    // An ID counts milliseconds from the first second of 2015.
+    return DateTimeOffset.FromUnixTimeMilliseconds((long)(id >> 22) + 1420070400000).LocalDateTime;
+  }
+}

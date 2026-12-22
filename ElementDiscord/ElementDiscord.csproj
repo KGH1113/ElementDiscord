@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <Version>0.1.0</Version>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="Info.json" CopyToOutputDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="ElementDiscord.Tests" />
+    <!-- Element owns both assemblies. Private copies break its element discovery. -->
+    <Reference Include="ElementKit" HintPath="$(ElementKitDll)" Private="false" />
+    <Reference Include="ElementUI.Core" HintPath="$(ElementUiDll)" Private="false" />
+    <Analyzer Include="$(ELEMENT_UI_ANALYZER)" Condition="'$(ELEMENT_UI_ANALYZER)' != ''" />
+    <Reference Include="UnityModManager" HintPath="$(UnityModManagerDll)" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(AdofaiManaged)/Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(AdofaiManaged)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(AdofaiManaged)/UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="UnityEngine.IMGUIModule" HintPath="$(AdofaiManaged)/UnityEngine.IMGUIModule.dll" Private="false" />
+  </ItemGroup>
+  <Target Name="CheckSharedLibraries" AfterTargets="Build">
+    <Error Condition="Exists('$(OutDir)ElementKit.dll') or Exists('$(OutDir)ElementUI.Core.dll')"
+           Text="Use the libraries loaded by Element. Do not bundle private copies." />
+  </Target>
+</Project>

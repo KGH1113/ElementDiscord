@@ -1,0 +1,78 @@
+using ElementDiscord.Overlay.Feed;
+using ElementUI;
+using UnityEngine;
+
+namespace ElementDiscord.Overlay.Look;
+
+/// <summary>
+/// The element's sizes and gaps in Discord's proportions, worked out from what
+/// players set and kept within what draws well. Discord sets 16 unit text beside
+/// a 40 unit picture with 16 between them; all of it follows the text size here.
+/// </summary>
+[ElementUI.Pure]
+internal static class ChatMeasures
+{
+  /// <summary>The widest edge Element draws around words, in percent of their size.</summary>
+  public const float OutlineMax = 5;
+  public const int MostLines = 6;
+
+  /// <summary>The app tag's corners. A shape's corners are fixed when it is made.</summary>
+  public const float TagCorner = 4;
+
+  private const float DefaultSize = 18;
+
+  public static float Size(float size) => Kept(size, DefaultSize, 8, 96);
+
+  public static float Width(float width) => Kept(width, 420, 120, 2400);
+
+  public static float Outline(float percent) => Kept(percent, 0, 0, OutlineMax);
+
+  public static int Lines(int lines) => Mathf.Clamp(lines, 1, MostLines);
+
+  /// <summary>Inside the panel; none without one, so the messages start at the element's edge.</summary>
+  public static float Pad(float size, bool panel) => panel ? Em(size, .75f) : 0;
+
+  /// <summary>Above a row: the players' gap where another person starts, a sliver within a group.</summary>
+  public static float Above(ChatRow row, float spacing, float size, bool compact) =>
+    row.Top ? 0
+    : row.Starts && !compact ? Mathf.Round(Kept(spacing, 12, 0, 64))
+    : Em(size, .12f);
+
+  public static float Avatar(float size) => Em(size, 2.5f);
+
+  /// <summary>From the row's edge to its words: the picture and the gap after it.</summary>
+  public static float Indent(float size, bool avatars) => avatars ? Avatar(size) + Em(size, .75f) : 0;
+
+  /// <summary>The time, the app tag and the letter in a default picture.</summary>
+  public static float SmallSize(float size) => Mathf.Max(6, Size(size) * .75f);
+
+  public static float TagSize(float size) => Mathf.Max(6, Size(size) * .625f);
+
+  public static float LetterSize(float size) => Size(size) * 1.1f;
+
+  public static float Between(float size) => Em(size, .4f);
+
+  public static Insets TagPadding(float size) => new(Em(size, .1f), Em(size, .28f));
+
+  /// <summary>Around a row that mentions the player, and every other row, so marking one moves nothing.</summary>
+  public static Insets RowPadding(float size) => new(Em(size, .12f), Em(size, .4f));
+
+  public static float MarkWidth(float size) => Mathf.Max(2, Em(size, .13f));
+
+  /// <summary>
+  /// The most a message of <paramref name="lines"/> lines is tall, from one and two lines as measured in the
+  /// font, or room enough before the first layout measured any.
+  /// </summary>
+  public static float LinesLimit(int lines, float one, float two, float size) =>
+    one > 0 && two > one ? one + (Lines(lines) - 1) * (two - one) + .5f : Mathf.Ceil(Size(size) * 1.5f * Lines(lines));
+
+  /// <summary>The panel's corners in whole even units, so few shapes are ever made; -1 without a panel.</summary>
+  public static int Corner(bool show, float rounding) =>
+    show ? Mathf.RoundToInt(Kept(rounding, 8, 0, 48) * .5f) * 2 : -1;
+
+  private static float Em(float size, float ems) => Mathf.Round(Size(size) * ems);
+
+  // A number from a saved layout: its default when it isn't one, else within its limits.
+  private static float Kept(float value, float fallback, float min, float max) =>
+    float.IsNaN(value) || float.IsInfinity(value) ? fallback : Mathf.Clamp(value, min, max);
+}

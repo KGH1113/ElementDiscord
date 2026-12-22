@@ -1,0 +1,32 @@
+using ElementDiscord.Chat;
+
+namespace ElementDiscord.Session;
+
+// What the element and its editor read from the session and ask of it. Game thread.
+internal interface IChatSession
+{
+  string ClientId { get; }
+
+  // Signed in or signing in, so the bar shows the source rather than the field.
+  bool Active { get; }
+  ConnectionState Status { get; }
+  string ChannelId { get; }
+  string ChannelName { get; }
+  NamedItem[] Servers { get; }
+
+  // The channels of the server browsed; null while they are on their way.
+  NamedItem[] Channels { get; }
+  string Server { get; }
+
+  // Reading it tells the session the chat is still looked at.
+  ChatLine[] Display { get; }
+  long NowMs { get; }
+
+  // False when the text holds no app ID.
+  bool SignIn(string clientId);
+
+  // Forgets the sign-in and the channel; the app's ID stays for the next time.
+  void SignOut();
+  void Browse(string server);
+  void Choose(NamedItem channel);
+}

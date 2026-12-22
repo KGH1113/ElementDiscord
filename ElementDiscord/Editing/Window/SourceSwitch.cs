@@ -1,0 +1,66 @@
+using ElementDiscord.Overlay.Body;
+using ElementDiscord.Overlay.Settings;
+using ElementKit;
+using ElementUI;
+using static ElementUI.UI;
+
+namespace ElementDiscord.Editing.Window;
+
+// Sample | Live: what the scenes show.
+internal static class SourceSwitch
+{
+  public static View Body(EditorViewModel<ChatSettings> vm, ChatStage stage, StageStatus status)
+  {
+    Polled<bool> chat = status.HasChat;
+    Polled<bool> asked = status.SampleAsked;
+    return HStack(
+        0,
+        // The sample shows whenever there is no chat, and whenever the player asks for it.
+        Button(
+            Text(vm.L("예시", "Sample"))
+              .Font(Font.Caption.Sized(13))
+              .LineLimit(1)
+              .Foreground(() => !chat.Value || asked.Value ? Colors.OnAccent : Colors.Foreground)
+              .Frame(height: 26),
+            () => stage.ShowSample(),
+            ButtonStyle.Plain
+          )
+          .ButtonStyle(
+            new ButtonSurfaceStyle(
+              () => !chat.Value || asked.Value ? Colors.Accent : ChatChrome.None,
+              13,
+              new Insets(0, 14)
+            )
+          ),
+        Button(
+            Text(vm.L("실시간", "Live"))
+              .Font(Font.Caption.Sized(13))
+              .LineLimit(1)
+              .Foreground(() =>
+                chat.Value && !asked.Value ? Colors.OnAccent
+                : chat.Value ? Colors.Foreground
+                : Colors.Muted
+              )
+              .Frame(height: 26),
+            () => stage.ShowLive(vm.Korean),
+            ButtonStyle.Plain
+          )
+          .ButtonStyle(
+            new ButtonSurfaceStyle(
+              () => chat.Value && !asked.Value ? Colors.Accent : ChatChrome.None,
+              13,
+              new Insets(0, 14)
+            )
+          )
+          .Disabled(() => !chat.Value)
+          .Hint(() =>
+            chat.Value
+              ? ""
+              : vm.L("채널을 고르면 실시간 채팅이 보여요", "Shows the channel once one is picked")
+          )
+      )
+      .Padding(2)
+      .Background(Capsule().Fill(ChatChrome.Well))
+      .Overlay(Capsule().Stroke(ChatChrome.Hair, 1).AllowsHitTesting(false));
+  }
+}

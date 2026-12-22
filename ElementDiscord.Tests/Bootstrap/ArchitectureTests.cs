@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using static ElementDiscord.Tests.Support.Asserts;
+
+namespace ElementDiscord.Tests.Bootstrap;
+
+// The table of docs/architecture.md, held against the sources: what each folder may know, read from the
+// using lines and qualified names. Change the two together.
+internal static class ArchitectureTests
+{
+  // Folder → the folders it may know beside itself. A folder covers its subfolders.
+  private static readonly Dictionary<string, string[]> Allowed = new()
+  {
+    ["Main.cs"] = new[] { "Bootstrap" },
+    ["Bootstrap"] = new[] { "Chat", "Session", "Discord", "Overlay" },
+    ["Chat"] = new string[0],
+    ["Discord/Ipc"] = new[] { "Chat" },
+    ["Discord/Auth"] = new[] { "Chat", "Discord/DiscordFailure" },
+    ["Discord/Messages"] = new[] { "Chat" },
+    ["Discord/Avatars"] = new[] { "Chat" },
+    ["Discord/Client"] = new[] { "Chat", "Discord" },
+    ["Discord/DiscordFailure.cs"] = new[] { "Chat" },
+    ["Session"] = new[] { "Chat", "Discord/Auth", "Discord/Client", "Discord/Messages" },
+    ["Overlay"] = new[] { "Chat", "Session" },
+    ["Editing"] = new[] { "Chat", "Session", "Overlay", "Discord/Auth" },
+  };
+
+  // Where a folder may know only one type of another: (folder, other folder, that type).
+  private static readonly (string From, string To, string Only)[] Narrow =
+  {
+    ("Editing", "Discord/Auth", "DiscordApp"),
+  };
+
+  // The one file that reaches further: ElementKit asks the element for its editor and toolbar.
+  private const string Element = "Overlay/ChatElement.cs";
+
+  private static readonly Regex Literal = new(@"""(\\.|[^""\\])*""");
+
+  private static readonly Regex Reference = new(@"\bElementDiscord((?:\.[A-Z]\w*)+)");
+
+  public static void Run()
+  {
+    Catches();
+    var root = Root();
+    var sources = Sources(root);
+    var found = sources.SelectMany(file => Violations(file, File.ReadAllText(Path.Combine(root, file)), sources));
+    string broken = string.Join("\n", found);
+    Check(broken.Length == 0, "docs/architecture.md is broken:\n" + broken);
+    Console.WriteLine("PASS  Folders know only what docs/architecture.md allows");
+  }
+
+  // The check itself: a reference of each forbidden kind is reported.
+  private static void Catches()
+  {
+    var sources = new[] { "Discord/Auth/DiscordApp.cs", "Discord/Auth/Pkce.cs" };
+    bool Reports(string file, string code) =>
+      Violations(file, "namespace ElementDiscord." + Namespace(file) + ";\n" + code, sources).Any();
+    Check(Reports("Chat/A.cs", "using ElementDiscord.Session;"), "a forbidden using");
+    Check(!Reports("Chat/A.cs", "const string Key = \"ElementDiscord.Session\";"), "a saved name is no reference");
+    Check(Reports("Discord/Ipc/A.cs", "using ElementDiscord.Discord.Client;"), "a forbidden subfolder");
+    Check(Reports("Overlay/Feed/A.cs", "var x = ElementDiscord.Editing.ChatEditor.Body;"), "a qualified name");
+    Check(Reports("Editing/A.cs", "using ElementDiscord.Discord.Auth;\nPkce s;"), "a second type of a narrow folder");
+    Check(!Reports("Editing/A.cs", "using ElementDiscord.Discord.Auth;\nDiscordApp r;"), "the one type of a narrow folder");
+    Check(!Reports(Element, "using ElementDiscord.Editing;"), "the element's editor");
+    Check(Reports("Overlay/ChatElement2.cs", "using ElementDiscord.Editing;"), "only the element");
+    Check(Violations("Chat/A.cs", "namespace ElementDiscord.Session;", sources).Any(), "a namespace off its folder");
+  }
+
+  private static IEnumerable<string> Violations(string file, string text, IReadOnlyList<string> sources)
+  {
+    string folder = Allowed.Keys.FirstOrDefault(key => file == key || file.StartsWith(key + "/"));
+    if (folder == null)
+    {
+      yield return file + " is in a folder without a rule";
+      yield break;
+    }
+    // Comments may name anything, and so may text such as a PlayerPrefs key.
+    var code = text.Split('\n')
+      .Where(line => !line.TrimStart().StartsWith("//"))
+      .Select(line => Literal.Replace(line, "\"\""))
+      .ToArray();
+    foreach (string line in code)
+    {
+      foreach (Match match in Reference.Matches(line))
+      {
+        string name = match.Groups[1].Value.Substring(1).Replace('.', '/');
+        if (line.StartsWith("namespace "))
+        {
+          if (name != Namespace(file).Replace('.', '/'))
+            yield return file + " declares namespace " + name;
+        }
+        else if (!Knows(file, folder, name))
+          yield return file + " may not know " + name;
+      }
+    }
+    foreach (var (from, to, only) in Narrow)
+      if (from == folder)
+        foreach (string type in TypesIn(to, sources))
+          if (type != only && code.Any(line => Regex.IsMatch(line, @"\b" + type + @"\b")))
+            yield return file + " may know only " + only + " of " + to + ", not " + type;
+  }
+
+  private static bool Knows(string file, string folder, string name) =>
+    Under(name, folder)
+    || Allowed[folder].Any(allowed => Under(name, allowed))
+    || (file == Element && Under(name, "Editing"));
+
+  // A name is under a folder when it is the folder, or something in it.
+  private static bool Under(string name, string folder) => name == folder || name.StartsWith(folder + "/");
+
+  private static IEnumerable<string> TypesIn(string folder, IReadOnlyList<string> sources) =>
+    sources.Where(file => file.StartsWith(folder + "/")).Select(Path.GetFileNameWithoutExtension);
+
+  // The folder's namespace below ElementDiscord; empty for Main.cs.
+  private static string Namespace(string file) =>
+    file.Contains('/') ? file.Substring(0, file.LastIndexOf('/')).Replace('/', '.') : "";
+
+  // The mod's folder. The tests run from their build output, in the folder beside it.
+  private static string Root()
+  {
+    var folder = new DirectoryInfo(AppContext.BaseDirectory);
+    while (folder != null && !File.Exists(Path.Combine(folder.FullName, "ElementDiscord", "ElementDiscord.csproj")))
+      folder = folder.Parent;
+    Check(folder != null, "the sources are not beside the tests");
+    return Path.Combine(folder.FullName, "ElementDiscord");
+  }
+
+  // The mod's sources, as paths from its folder with forward slashes, without what the build generates.
+  private static List<string> Sources(string root) =>
+    Directory
+      .GetFiles(root, "*.cs", SearchOption.AllDirectories)
+      .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
+      .Where(file => !file.StartsWith("bin/") && !file.StartsWith("obj/"))
+      .ToList();
+}

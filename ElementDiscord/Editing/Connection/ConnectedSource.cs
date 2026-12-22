@@ -1,0 +1,46 @@
+using ElementDiscord.Chat;
+using ElementKit;
+using ElementUI;
+using static ElementUI.UI;
+
+namespace ElementDiscord.Editing.Connection;
+
+// The bar while signed in: the channel, which opens the list of them, what it is doing, and Sign out.
+internal static class ConnectedSource
+{
+  public static View Body(ConnectionStatus session, ConnectionCommands commands, ConnectionText text)
+  {
+    Polled<ConnectionState> status = session.State;
+    Polled<string> channel = session.Channel;
+    Polled<bool> chat = session.HasChat;
+    State<bool> open = new(false);
+    return HStack(
+      8,
+      HStack(
+          9,
+          If(
+            () => status.Value != ConnectionState.SigningIn,
+            () =>
+              Button(
+                  Text(() => text.Channel(channel.Value)).Font(Font.Caption.Sized(13)).LineLimit(1),
+                  () => open.Value = !open.Value
+                )
+                .Frame(height: 34)
+                .Disabled(() => !ConnectionRules.CanChoose(status.Value))
+                .Popover(open.ToBinding(), () => ChannelList.Body(session, commands, text, () => open.Value = false))
+          ),
+          Text(() => text.Doing(status.Value, chat.Value))
+            .Font(Font.Caption.Sized(13))
+            .Foreground(Colors.Muted)
+            .LineLimit(1)
+            .LayoutPriority(1)
+        )
+        .Frame(maxWidth: float.PositiveInfinity, alignment: Alignment.Leading),
+      If(
+        () => status.Value == ConnectionState.SigningIn,
+        () => ChatChrome.BarButton(text.Cancel, commands.SignOut),
+        () => ChatChrome.BarButton(text.SignOut, commands.SignOut)
+      )
+    );
+  }
+}
