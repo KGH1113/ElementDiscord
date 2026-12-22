@@ -47,6 +47,9 @@ internal static class ChatWords
     return Words.ToString();
   }
 
+  /// <summary>A row's time; empty for a row whose message has just gone.</summary>
+  public static string Time(ChatLine line, bool korean) => line == null ? "" : Time(line.Sent, korean);
+
   /// <summary>As Discord writes a time today in each language.</summary>
   public static string Time(DateTime sent, bool korean)
   {

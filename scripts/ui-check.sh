@@ -23,20 +23,6 @@ node "$host/scripts/ui-preview/prepare.mjs" "$host" "$target"
 node "$root/scripts/preview.mjs" "$root" "$target"
 install -m 644 "$ADOFAI_MANAGED/Newtonsoft.Json.dll" "$target/Plugins/"
 export ELEMENT_DISCORD_PREVIEW="$out" UI_PREVIEW_SCALE=2 UNITY_MOD_MANAGER_DLL
-unset ELEMENT_DISCORD_REPLAY_DLL
-export ELEMENT_DISCORD_BIN="$root/ElementDiscord/bin/Release"
-export ELEMENT_DISCORD_KIT_DLL="$1"
-versioned_library() {
-  local folder="$ADOFAI_MODS_DIR/$1" version
-  if [[ -f "$folder/Info.json" ]]; then
-    version="$(node -p 'require(process.argv[1]).Version' "$folder/Info.json")"
-    if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && -f "$folder/Runtime/versions/$version/$2.dll" ]]; then
-      printf '%s' "$folder/Runtime/versions/$version/$2.dll"
-    fi
-  fi
-}
-ELEMENT_DISCORD_REPLAY_DLL="$(versioned_library TUFReplay TUFReplay)"
-export ELEMENT_DISCORD_REPLAY_DLL
 if ! "$UNITY_EXE" -batchmode -quit -projectPath "$fixture" \
   -executeMethod Element.Editor.SettingsPreview.RenderChat -logFile "$out/editor.log" ||
   ! grep -q '^ELEMENT_DISCORD_PREVIEW_OK' "$out/editor.log"; then

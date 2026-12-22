@@ -56,7 +56,7 @@ internal sealed class ChatRowView
   private View Cozy(ItemSlot<ChatRow> row) =>
     VStack(0, HAlignment.Leading, If(() => row.Value.Starts && _element.Settings.ShowNames, () => Head(row)), Message(row))
       .Padding(() =>
-        new Insets(0, 0, 0, ChatMeasures.Indent(_element.Settings.FontSize, _element.Settings.ShowAvatars))
+        new Insets(0, ChatMeasures.Indent(_element.Settings.FontSize, _element.Settings.ShowAvatars), 0, 0)
       )
       .Frame(
         minHeight: () =>
@@ -82,26 +82,26 @@ internal sealed class ChatRowView
       If(
         () => _element.Settings.ShowTimes,
         () =>
-          Edged(Text(() => ChatWords.Time(row.Value.Line.Sent, _element.Korean)))
+          Edged(Text(() => ChatWords.Time(row.Value.Line, _element.Korean)))
             .Font(() =>
               ElementUI.Font.Custom(_element.Settings.Font, ChatMeasures.SmallSize(_element.Settings.FontSize))
             )
             .Foreground(() => _element.Settings.TimeColor)
             .LineLimit(1)
-            .Padding(() => new Insets(0, 0, 0, ChatMeasures.Between(_element.Settings.FontSize)))
+            .Padding(() => new Insets(0, ChatMeasures.Between(_element.Settings.FontSize), 0, 0))
             .LayoutPriority(1)
       )
     );
 
   // Discord's tag on what an app wrote.
   private View Tag() =>
-    Text(_element.Korean ? "앱" : "APP")
+    Text(() => _element.Korean ? "앱" : "APP")
       .Font(() => ElementUI.Font.Custom(_element.Settings.Font, ChatMeasures.TagSize(_element.Settings.FontSize)))
       .Foreground(UnityEngine.Color.white)
       .LineLimit(1)
       .Padding(() => ChatMeasures.TagPadding(_element.Settings.FontSize))
       .Background(RoundedRectangle(ChatMeasures.TagCorner).Fill(ChatRowStyle.Blurple))
-      .Padding(() => new Insets(0, 0, 0, ChatMeasures.Between(_element.Settings.FontSize)))
+      .Padding(() => new Insets(0, ChatMeasures.Between(_element.Settings.FontSize), 0, 0))
       .LayoutPriority(1);
 
   private View Message(ItemSlot<ChatRow> row) =>

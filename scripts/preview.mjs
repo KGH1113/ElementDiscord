@@ -28,7 +28,7 @@ const sources = dir => fs.readdirSync(path.join(root, dir), {recursive: true})
   .filter(name => name.endsWith('.cs'))
   .map(name => path.join(dir, name));
 const files = sources('ElementDiscord').filter(file => !skipped.includes(file.split(path.sep)[1]));
-const editor = [...sources('ElementDiscord.Tests/Support'), ...sources('ElementDiscord.Tests/Editor')];
+const editor = sources('ElementDiscord.Tests/Editor');
 
 // The Unity project takes the files flat.
 const names = new Map();

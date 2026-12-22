@@ -17,7 +17,7 @@ internal static class ChannelHeader
           0,
           Edged(e, Text("#").LineLimit(1).Foreground(() => e.Settings.TimeColor)),
           Edged(e, Text(() => channel.Value).LineLimit(1).Foreground(() => e.Settings.NameColor))
-            .Padding(() => new Insets(0, 0, 0, ChatMeasures.Between(e.Settings.FontSize)))
+            .Padding(() => new Insets(0, ChatMeasures.Between(e.Settings.FontSize), 0, 0))
         )
         .Padding(() =>
           new Insets(

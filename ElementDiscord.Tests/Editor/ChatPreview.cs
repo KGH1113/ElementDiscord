@@ -1,0 +1,412 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Element.Application.Mods;
+using Element.Application.Settings;
+using Element.Configuration;
+using Element.Infrastructure.Storage;
+using Element.Presentation.Overlay.Canvas;
+using Element.Presentation.Overlay.Fonts;
+using Element.Presentation.Overlay.Mods;
+using Element.Presentation.OverlayEditor;
+using Element.Presentation.OverlayEditor.Kinds;
+using Element.Presentation.OverlayEditor.ModEditor;
+using Element.Presentation.OverlayEditor.Parts.EditorFrame;
+using Element.Presentation.Ui.Popovers;
+using Element.Presentation.Ui.Theme;
+using ElementDiscord.Chat;
+using ElementDiscord.Discord.Auth;
+using ElementDiscord.Discord.Client;
+using ElementDiscord.Discord.Ipc;
+using ElementDiscord.Discord.Messages;
+using ElementDiscord.Overlay.Avatars;
+using ElementDiscord.Overlay.Feed;
+using ElementDiscord.Overlay.Settings;
+using ElementDiscord.Session;
+using ElementUI.Ugui;
+using TMPro;
+using Unity.Profiling;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using Color = UnityEngine.Color;
+
+namespace Element.Editor
+{
+  // Draws the mod's screens and element with Element's own editor in a disposable project, and saves each as a picture.
+  public static partial class SettingsPreview
+  {
+    private const string App = "123456789012345678";
+    private static ChatSession _session;
+    private static PreviewConnection _connection;
+
+    public static void RenderChat()
+    {
+      _output = Environment.GetEnvironmentVariable("ELEMENT_DISCORD_PREVIEW");
+      _fonts = Path.Combine(_output, "Fonts");
+      Directory.CreateDirectory(_fonts);
+      PrepareImages();
+      ElementUI.Runtime.CheckPlacement = true;
+      ElementUI.Runtime.ErrorReported += RecordUiError;
+      InstalledDiscord();
+      try
+      {
+        ChatScreen(SystemLanguage.Korean, "ko");
+        ChatScreen(SystemLanguage.English, "en");
+        Assert(_uiErrors.Count == 0, "ElementUI: " + string.Join(" | ", _uiErrors.Select(error => error.ToString())));
+        Debug.Log("ELEMENT_DISCORD_PREVIEW_OK " + _checks + " checks");
+      }
+      finally
+      {
+        CurrentChat.Session = IdleChatSession.Instance;
+        CurrentAvatars.Pictures = null;
+        UiFonts.ReleaseMaterials();
+        ElementUI.Runtime.ErrorReported -= RecordUiError;
+        ElementUI.Runtime.CheckPlacement = false;
+      }
+    }
+
+    // The game runs on this runtime, not on the tests'. An app nobody has must be refused; signs in to nothing.
+    private static void InstalledDiscord()
+    {
+      if (Environment.GetEnvironmentVariable("ELEMENT_DISCORD_INSTALLED") != "1")
+        return;
+      using var pipe = PipeDialer.Dial();
+      Assert(pipe != null, "Discord is running");
+      using var rpc = new RpcClient(pipe, (_, _) => { }, () => false);
+      try
+      {
+        rpc.Handshake("100000000000000000");
+      }
+      catch (RpcError error)
+      {
+        Assert(error.Closed && error.Code == RpcError.CloseInvalidClientId, error.Message);
+        Debug.Log("ELEMENT_DISCORD_INSTALLED on Mono: " + error.Message);
+        return;
+      }
+      Assert(false, "Discord greeted an app that does not exist");
+    }
+
+    private static void ChatScreen(SystemLanguage language, string name)
+    {
+      RDString.language = language;
+      bool ko = language == SystemLanguage.Korean;
+      string L(string korean, string english) => ko ? korean : english;
+      _connection = new PreviewConnection();
+      _session = new ChatSession(new PreviewPreferences(), true, (_, _, _) => _connection, _ => { });
+      CurrentChat.Session = _session;
+      var pictures = new AvatarPictures(new PreviewAvatars());
+      CurrentAvatars.Pictures = pictures;
+
+      TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Font/MAPLESTORY_OTF_BOLD SDF.asset");
+      var settings = new ElementSettings();
+      SettingsMigrator.Migrate(settings);
+      UiTheme.SetHighlight(settings.HighlightColor);
+      var host = new OverlayCanvasHost();
+      var catalog = new OverlayFontCatalog(
+        _fonts,
+        new PreviewFontPicker(VerdanaFile),
+        Debug.LogWarning,
+        (action, exception) => Debug.LogException(exception)
+      );
+      host.SetFonts(new OverlayFonts(font, font.material, catalog, catalog));
+      UseImages(host);
+      host.ConfigureLayouts(settings.OverlayLayouts, settings.OverlayStorages);
+      var editor = new OverlayEditorScreen(host, font, _ => { }, settings);
+      var eventsRoot = new GameObject("Fixture events", typeof(EventSystem));
+      Call(eventsRoot.GetComponent<EventSystem>(), "OnEnable");
+      editor.Open();
+      GameObject root = Session(editor).Root;
+      root.SetActive(true);
+      var cameraRoot = new GameObject("Chat preview camera", typeof(Camera));
+      Camera camera = cameraRoot.GetComponent<Camera>();
+      camera.orthographic = true;
+      camera.clearFlags = CameraClearFlags.SolidColor;
+      camera.backgroundColor = new Color(.25f, .32f, .45f);
+      var texture = new RenderTexture(1920, 1080, 24);
+      ChatViewport.Size = new Vector2Int(1920, 1080);
+      camera.targetTexture = texture;
+      var canvases = new[] { host.Root.GetComponent<Canvas>(), root.GetComponent<Canvas>() };
+      foreach (Canvas canvas in canvases)
+      {
+        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+        canvas.worldCamera = camera;
+        canvas.planeDistance = 1;
+      }
+      canvases[0].planeDistance = 2;
+      _refresh = () =>
+      {
+        Call(editor, "UpdateFrames");
+        Settle();
+      };
+      editor.Resize(1920, 1080);
+      Canvas.ForceUpdateCanvases();
+      var mods = new PreviewModAssemblies();
+      var warnings = new List<string>();
+      mods.Add(new ModAssembly("ElementDiscord", typeof(ChatSession).Assembly, () => true));
+      host.ModElements = new ModElements(mods, warnings.Add);
+      void Save(string file) => SaveFrame(camera, texture, 1920, 1080, name + "-" + file);
+      try
+      {
+        Call(editor, "ToggleAddMenu");
+        Settle();
+        Press(Rows(AddMenu(editor))[3]);
+        Press(
+          Rows(Field<ListMenu>(Kind<ModKind>(editor), "_menu").Root)
+            .Single(row => row.name == "Add ElementDiscord/discord-chat")
+        );
+        var element = host.LayoutTargets.OfType<ModOverlayElement>().Last();
+        var screen = (ModEditorScreen)Kind<ModKind>(editor).Editor;
+        Settle();
+        Assert(screen.IsOpen && element.Drawn, "Editor: " + string.Join(" | ", warnings) + string.Join(" | ", _uiErrors));
+        var workspace = Field<EditorFramePanel>(screen, "_frame").Root;
+        Pressable ButtonWith(string label) =>
+          workspace
+            .GetComponentsInChildren<Pressable>(false)
+            .First(button => button.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t => t.text == label));
+        string Working() => Field<string>(screen, "_working");
+        long clock = 1000;
+        void Apply()
+        {
+          for (int pass = 0; pass < 2; pass++)
+          {
+            _session.Tick(clock += 16);
+            pictures.Tick(_session.Lines);
+            Call(screen, "ApplyPending");
+            Field<ElementKit.IEditorPolls>(screen, "_screenPolls").RunPolls();
+            float scale = Field<EditorFramePanel>(screen, "_frame").Scale;
+            Field<ModPreview>(screen, "_preview").Tick(scale);
+            foreach (var variant in Field<System.Collections.IList>(screen, "_variants"))
+              ((ModPreview)variant.GetType().GetField("Preview").GetValue(variant))?.Tick(scale);
+            Call(screen, "FitVariants");
+            Settle();
+            SettlePreview(screen);
+          }
+        }
+        void Shows(string text) =>
+          Assert(Words((RectTransform)workspace.transform).Any(word => word.Contains(text)), "Shown: " + text + " in " + string.Join(" / ", Words((RectTransform)workspace.transform)));
+
+        Apply();
+        Shows(L("Discord 앱 만들기", "Create a Discord app"));
+        Assert(Words(PreviewBody(screen)).Any(word => word.Contains(ChatSamples.For(ko)[^1].Text)), "The sample");
+        Save("setup");
+        foreach (var (tab, file) in new[] { ("글자", "text"), ("이름", "names"), ("배경", "panel") })
+        {
+          string label = ko ? tab : file == "text" ? "Text" : file == "names" ? "Names" : "Panel";
+          Press(ByName<Pressable>(screen.Column.Root, "Option " + label));
+          Apply();
+          Save(file);
+        }
+        Press(ByName<Pressable>(screen.Column.Root, "Option " + L("배치", "Layout")));
+        Apply();
+        foreach (var (look, file) in new[] { (L("밝게", "Light"), "light"), (L("글자만", "Text only"), "clear"), (L("애쉬", "Ash"), "ash") })
+        {
+          Press(ButtonWith(look));
+          Apply();
+          Save(file);
+          Call(screen, "Undo");
+          Apply();
+        }
+        ByName<SliderDrag>(screen.Column.Root, "Slider " + L("너비", "Width")).Moved(0, true);
+        Apply();
+        for (int i = 0; i < 4; i++)
+          Press(ByName<Pressable>(screen.Column.Root, "Step up " + L("메시지 수", "Messages shown")));
+        Apply();
+        Save("narrow");
+        // English words need the row that opens a list, so only Korean has the two choices side by side.
+        if (ko)
+        {
+          Press(ByName<Pressable>(screen.Column.Root, "Option 간략히"));
+          Apply();
+          Save("compact");
+        }
+        Press(ButtonWith(L("기본값으로 되돌리기", "Reset to defaults")));
+        Apply();
+        Assert(Working() == JsonUtility.ToJson(new ChatSettings()), "Reset to defaults");
+        Assert(Field<System.Collections.IList>(screen, "_variants").Count == 6, "The second scene and five looks");
+
+        _session.SignIn(App);
+        _connection.State = ConnectionState.SigningIn;
+        Apply();
+        Shows(L("브라우저에서", "in your browser"));
+        Save("signing-in");
+        _connection.State = ConnectionState.NeedsChannel;
+        _connection.Tokens = new DiscordTokens("a", "r", DateTime.UtcNow.AddDays(7));
+        Apply();
+        Press(ButtonWith(L("채널 고르기", "Pick a channel")));
+        _session.Browse(PreviewConnection.Home);
+        Apply();
+        Save("channels");
+        NamedItem channel = _connection.Channels[0];
+        _session.Choose(channel);
+        _connection.State = ConnectionState.Live;
+        ChatLine[] live = ChatSamples.For(ko)
+          .Select((line, i) =>
+          {
+            ChatLine copy = line.Clone();
+            copy.Id = (ulong)i + 1;
+            copy.Avatar = line.App ? "" : "a" + line.AuthorId;
+            return copy;
+          })
+          .ToArray();
+        _connection.Changes.Enqueue(MessageChange.Page(channel.Id, live));
+        for (int i = 0; i < 6; i++)
+          Apply();
+        Save("live");
+        foreach (var (state, file) in new[] { (ConnectionState.DiscordClosed, "closed"), (ConnectionState.BadApp, "bad-app") })
+        {
+          _connection.State = state;
+          Apply();
+          Save(file);
+        }
+        _connection.State = ConnectionState.Live;
+        Apply();
+        Assert(!Working().Contains(App) && !Working().Contains(channel.Id), "Nothing of the account in the settings");
+        screen.Close(true, true);
+        Settle();
+        Select(editor, IndexOf(editor, element));
+        Assert(ElementBar(editor).Visible && ElementBar(editor).Model.Target == element, "Toolbar");
+        Save("placed");
+        _refresh = null;
+        root.SetActive(false);
+        element.SetPreview(false);
+        InGame(element, pictures, ref clock, () => Save("game"));
+        root.SetActive(true);
+        Assert(warnings.Count == 0, "Host: " + string.Join(" | ", warnings));
+      }
+      finally
+      {
+        ChatViewport.Size = null;
+        _refresh = null;
+        pictures.Dispose();
+        _session.Dispose();
+        Cleanup(editor, root, eventsRoot, cameraRoot, texture, host);
+      }
+    }
+
+    private static void InGame(ModOverlayElement element, AvatarPictures pictures, ref long clock, Action save)
+    {
+      long now = clock;
+      void Frame()
+      {
+        _session.Tick(now += 4);
+        pictures.Tick(_session.Lines);
+        element.Refresh(default, false);
+      }
+      for (int i = 0; i < 6; i++)
+      {
+        Frame();
+        Settle();
+      }
+      save();
+      Assert(Words(Body(element)).Length > 6, "Live rows in the game");
+      for (int i = 0; i < 200; i++)
+        Frame();
+      using (
+        var recorder = ProfilerRecorder.StartNew(
+          ProfilerCategory.Memory,
+          "GC.Alloc",
+          4096,
+          ProfilerRecorderOptions.CollectOnlyOnCurrentThread
+        )
+      )
+      {
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        for (int i = 0; i < 2000; i++)
+          Frame();
+        double micros =
+          (System.Diagnostics.Stopwatch.GetTimestamp() - started)
+          * (1e6 / System.Diagnostics.Stopwatch.Frequency / 2000);
+        recorder.Stop();
+        Debug.Log($"ELEMENT_DISCORD_FRAME {recorder.Count} allocations in 2000 quiet frames, {micros:F2} us each");
+        Assert(recorder.Count == 0, "A quiet frame allocates nothing");
+      }
+      foreach (ChatLine line in _session.Lines.ToArray())
+        _connection.Changes.Enqueue(MessageChange.Deleted(_session.ChannelId, line.Id));
+      for (int i = 0; i < 4; i++)
+      {
+        Frame();
+        Settle();
+      }
+      Assert(Body(element).sizeDelta.y <= 1.5f, "Without messages nothing shows: " + Body(element).sizeDelta);
+      clock = now;
+    }
+
+    private sealed class PreviewPreferences : IChatPreferences
+    {
+      public string ClientId { get; set; } = "";
+      public string Tokens { get; set; } = "";
+      public string Channel { get; set; } = "";
+      public string ChannelName { get; set; } = "";
+    }
+
+    private sealed class PreviewConnection : IDiscordConnection
+    {
+      public const string Home = "300000000000000001";
+      public readonly Queue<MessageChange> Changes = new();
+      public DiscordTokens Tokens;
+
+      public ConnectionState State { get; set; }
+      public string ChannelName => "";
+      public NamedItem[] Servers { get; } =
+      {
+        new(Home, "Element"),
+        new("300000000000000002", "얼불춤 커뮤니티"),
+        new("300000000000000003", "A server with quite a long name to cut"),
+      };
+      public NamedItem[] Channels { get; } =
+        new[] { "일반", "공지사항", "stream-chat", "off-topic" }
+          .Select((name, i) => new NamedItem("40000000000000000" + (i + 1), name))
+          .ToArray();
+
+      public void SignIn() { }
+
+      public void Browse(string server) { }
+
+      public void Choose(string channel) { }
+
+      public bool TryTake(out MessageChange change) => Changes.TryDequeue(out change);
+
+      public bool TryTakeTokens(out DiscordTokens tokens)
+      {
+        tokens = Tokens;
+        Tokens = null;
+        return tokens != null;
+      }
+
+      public bool TryTakeAddress(out string address)
+      {
+        address = null;
+        return false;
+      }
+
+      public void Dispose() { }
+    }
+
+    // Pictures made here, in two colors, so the round cut shows.
+    private sealed class PreviewAvatars : IAvatarSource
+    {
+      private readonly Queue<(string, string, byte[])> _made = new();
+
+      public void Request(string authorId, string hash)
+      {
+        var picture = new Texture2D(80, 80);
+        for (int y = 0; y < 80; y++)
+        for (int x = 0; x < 80; x++)
+          picture.SetPixel(x, y, (x / 20 + y / 20) % 2 == 0 ? new Color(.95f, .6f, .3f) : new Color(.3f, .5f, .9f));
+        _made.Enqueue((authorId, hash, picture.EncodeToPNG()));
+        UnityEngine.Object.DestroyImmediate(picture);
+      }
+
+      public bool TryTake(out string authorId, out string hash, out byte[] png)
+      {
+        bool took = _made.TryDequeue(out var next);
+        (authorId, hash, png) = next;
+        return took;
+      }
+
+      public void Dispose() { }
+    }
+  }
+}

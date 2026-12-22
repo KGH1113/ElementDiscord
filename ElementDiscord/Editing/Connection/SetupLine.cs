@@ -20,7 +20,7 @@ internal static class SetupLine
             ChatChrome.SmallButton(text.CopyRedirect, commands.CopyRedirect).Hint(text.CopyRedirectHint),
             Spacer()
           )
-          .Padding(new Insets(0, 14, 8, 39))
+          .Padding(new Insets(0, 44, 8, 14))
           .Frame(maxWidth: float.PositiveInfinity, height: ChatChrome.LineHeight)
     );
   }

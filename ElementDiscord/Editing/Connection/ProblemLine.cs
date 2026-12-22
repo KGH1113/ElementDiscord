@@ -22,7 +22,7 @@ internal static class ProblemLine
           .Font(Font.Caption.Sized(12.5f))
           .Foreground(Ink)
           .LineLimit(1)
-          .Padding(new Insets(0, 14, 0, 39))
+          .Padding(new Insets(0, 44, 0, 14))
           .Frame(maxWidth: float.PositiveInfinity, height: ChatChrome.LineHeight, alignment: Alignment.Leading)
           .Background(Rectangle().Fill(Fill))
     );

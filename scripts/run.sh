@@ -49,6 +49,8 @@ if [[ "$1" == build ]]; then exit 0; fi
 tests="$test_bin/ElementDiscord.Tests.dll"
 jobs_running=()
 while read -r suite; do
+  # Discord stops answering an app that connects again and again, so ui-check asks it once, from Unity.
+  if [[ "$1" == ui-check && "$suite" == installed ]]; then continue; fi
   perl -e 'alarm shift; exec @ARGV' "${ELEMENT_DISCORD_TEST_SECONDS:-45}" "$DOTNET_EXE" "$tests" "$suite" &
   jobs_running+=("$!:$suite")
 done < <("$DOTNET_EXE" "$tests")
