@@ -10,7 +10,7 @@ namespace ElementDiscord.Discord.Messages;
 internal static class MessageReader
 {
   private const int MaxName = 40,
-    MaxText = 600;
+    MaxText = 2000;
 
   // Kinds of message that people and apps write: plain, a reply, and an app's answers to a command.
   private const int Plain = 0,
@@ -48,6 +48,8 @@ internal static class MessageReader
       Id = id,
       Text = text,
       Media = MediaReader.Read(message),
+      PictureToCome =
+        text is { Length: > 0 } && message["embeds"] is not JArray { Count: > 0 } && MediaReader.PictureToCome(Text(message, "content")),
       Note = Forwarded(message) ? ChatNote.Forwarded : ChatNote.None,
       Mentioned = mentioned,
       Name = null,

@@ -18,6 +18,8 @@ internal static class BackgroundTab
       Slider(vm.L("둥글기", "Rounding"), Bind(() => vm.Settings.Rounding), 0, 24, step: 2)
         .Disabled(() => !vm.Settings.ShowPanel),
       Toggle(vm.L("채널 이름", "Channel name"), Bind(() => vm.Settings.ShowChannel)),
+      Toggle(vm.L("서버 이름", "Server name"), Bind(() => vm.Settings.ShowServer))
+        .Disabled(() => !vm.Settings.ShowChannel),
       Toggle(vm.L("나를 멘션한 메시지 강조", "Highlight mentions of me"), Bind(() => vm.Settings.MarkMentions))
     );
 }

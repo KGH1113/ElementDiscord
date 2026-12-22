@@ -24,6 +24,11 @@ because the Unity preview copies the sources flat.
 `Overlay/ChatElement` alone also knows `Editing`. `ArchitectureTests` holds this table against the sources;
 change the two together.
 
+## Height
+
+`ChatPane` is the window messages stand in, the same in ElementChat. `ChatMeasures.MostRows` bounds how many rows are made
+by the height, and `ChatLine.Capacity` how many are kept. Rows fade by where they stand, not by their number.
+
 ## The guide
 
 `Editing/Guide/` is the way from nothing to a connected channel. `GuideState` keeps the step while the guide is
@@ -60,6 +65,9 @@ units (800 by 400 for each picture), so a new picture needs new marks.
 
 - `PictureHosts` is the list of servers that may be asked. A stranger's address is never fetched, only Discord's copy of it.
 - `ChatPictures` fetches what a view asks for. `MediaShelf` keeps only the pictures of the messages an element can show.
+- Discord's picker sends GIFs as an MP4 and a still WebP (Klipy) or by a name a GIF can be told from (Tenor).
+  `VideoClip` plays the first with Unity's player, `GifClip` the second. `MediaShelf` keeps the newest six moving.
+- A message that is only such a link waits up to four seconds for its picture in `MessageWindow`, so the address never flashes.
 - Emoji are sprites in one sheet (`EmojiSheet`): an emoji has a cell before its picture comes, so words do not move.
   Keys stand between marks in `ChatLine.Text` (`ChatEmoji`).
 - `GifFile` unpacks beside the game thread within a budget of pixels. `GifClip` uploads a frame at a time and then only

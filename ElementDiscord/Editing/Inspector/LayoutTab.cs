@@ -1,5 +1,3 @@
-using ElementDiscord.Chat;
-using ElementDiscord.Overlay.Look;
 using ElementDiscord.Overlay.Settings;
 using ElementKit;
 using ElementUI;
@@ -18,9 +16,10 @@ internal static class LayoutTab
         new[] { vm.L("기본", "Cozy"), vm.L("간략히", "Compact") },
         Bind(() => vm.Settings.Density)
       ),
+      Picker(vm.L("정렬", "Side"), new[] { vm.L("왼쪽", "Left"), vm.L("오른쪽", "Right") }, Bind(() => vm.Settings.Align)),
       Slider(vm.L("너비", "Width"), Bind(() => vm.Settings.Width), 240, 900, step: 10),
-      Stepper(vm.L("메시지 수", "Messages shown"), Bind(() => vm.Settings.Rows), 1, ChatLine.Capacity),
-      Stepper(vm.L("메시지당 최대 줄 수", "Lines per message"), Bind(() => vm.Settings.Lines), 1, ChatMeasures.MostLines),
+      Slider(vm.L("높이", "Height"), Bind(() => vm.Settings.Height), 80, 1000, step: 10),
+      Toggle(vm.L("높이 고정", "Fixed height"), Bind(() => vm.Settings.FixedHeight)),
       Slider(vm.L("사람 사이 간격", "Gap between people"), Bind(() => vm.Settings.Spacing), 0, 32, step: 1)
         .Disabled(() => vm.Settings.Density == ChatDensity.Compact),
       Toggle(vm.L("사진과 GIF", "Pictures and GIFs"), Bind(() => vm.Settings.ShowPictures)),

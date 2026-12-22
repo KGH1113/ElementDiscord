@@ -18,6 +18,9 @@ internal interface IChatSession
   ConnectionState Status { get; }
   string ChannelId { get; }
   string ChannelName { get; }
+
+  // Empty until Discord says.
+  string ServerName { get; }
   NamedItem[] Servers { get; }
 
   // The channels of the server browsed; null while they are on their way.

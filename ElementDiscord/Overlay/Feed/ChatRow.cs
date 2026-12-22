@@ -22,19 +22,12 @@ internal readonly struct ChatRow : IEquatable<ChatRow>
   /// <summary>The first of its author's messages in a row: it has the picture, the name and the time.</summary>
   public readonly bool Starts;
 
-  /// <summary>
-  /// How faint the row is while the top of the element fades: 2 in the topmost
-  /// row of a full element, 1 in the one under it, 0 everywhere else.
-  /// </summary>
-  public readonly byte Dim;
-
-  public ChatRow(int key, ChatLine line, bool top, bool starts, byte dim = 0)
+  public ChatRow(int key, ChatLine line, bool top, bool starts)
   {
     Key = key;
     Line = line;
     Top = top;
     Starts = starts;
-    Dim = dim;
   }
 
   public bool Shown => Line != null;
@@ -57,7 +50,7 @@ internal readonly struct ChatRow : IEquatable<ChatRow>
     && ReferenceEquals(Line, other.Line)
     && Top == other.Top
     && Starts == other.Starts
-    && Dim == other.Dim;
+   ;
 
   public override bool Equals(object obj) => obj is ChatRow other && Equals(other);
 

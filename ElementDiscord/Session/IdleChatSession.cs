@@ -23,6 +23,7 @@ internal sealed class IdleChatSession : IChatSession
   public ConnectionState Status => ConnectionState.Idle;
   public string ChannelId => "";
   public string ChannelName => "";
+  public string ServerName => "";
   public NamedItem[] Servers => Array.Empty<NamedItem>();
   public NamedItem[] Channels => Array.Empty<NamedItem>();
   public string Server => "";

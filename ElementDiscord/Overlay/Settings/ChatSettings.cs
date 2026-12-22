@@ -20,11 +20,12 @@ public sealed class ChatSettings
 {
   // ---- Messages ----
 
-  /// <summary>How many messages show at once, the newest at the bottom: 1 to <see cref="Chat.ChatLine.Capacity"/>.</summary>
-  public int Rows = 6;
 
-  /// <summary>How many lines one message takes at most: 1 to <see cref="ChatMeasures.MostLines"/>.</summary>
+  /// <summary>With <see cref="LimitLines"/>, how many lines one message takes at most: 1 to <see cref="ChatMeasures.MostLines"/>.</summary>
   public int Lines = 3;
+
+  /// <summary>Off, a message takes as many lines as it needs.</summary>
+  public bool LimitLines = true;
 
   /// <summary>Off, messages stay until newer ones push them out.</summary>
   public bool HideOld;
@@ -32,7 +33,7 @@ public sealed class ChatSettings
   /// <summary>With <see cref="HideOld"/>, how long a message shows.</summary>
   public float HideAfterSeconds = 30;
 
-  /// <summary>The two rows at the top of a full element are fainter, the topmost the most.</summary>
+  /// <summary>Messages grow fainter as they near the top of a full element.</summary>
   public bool FadeTop;
 
   // ---- Layout ----
@@ -41,6 +42,15 @@ public sealed class ChatSettings
   public int Density = ChatDensity.Cozy;
 
   public float Width = 420;
+
+  /// <summary>How tall the element is; without <see cref="FixedHeight"/>, how tall it may grow.</summary>
+  public float Height = 400;
+
+  /// <summary>As tall with one message as with many.</summary>
+  public bool FixedHeight = true;
+
+  /// <summary>The side messages sit on: 0 left, 1 right, which mirrors Discord's layout.</summary>
+  public int Align;
 
   /// <summary>Between two people's messages.</summary>
   public float Spacing = 12;
@@ -92,6 +102,9 @@ public sealed class ChatSettings
 
   /// <summary>The channel's name over the messages.</summary>
   public bool ShowChannel = true;
+
+  /// <summary>With <see cref="ShowChannel"/>, the server's name beside it. Off, as it may tell viewers more than players mean to.</summary>
+  public bool ShowServer;
 
   /// <summary>A tint and a bar on messages that mention the player.</summary>
   public bool MarkMentions = true;

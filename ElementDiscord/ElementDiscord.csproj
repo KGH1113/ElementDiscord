@@ -21,6 +21,7 @@
     <Reference Include="UnityEngine.UIModule" HintPath="$(AdofaiManaged)/UnityEngine.UIModule.dll" Private="false" />
     <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(AdofaiManaged)/UnityEngine.InputLegacyModule.dll" Private="false" />
     <Reference Include="UnityEngine.TextCoreFontEngineModule" HintPath="$(AdofaiManaged)/UnityEngine.TextCoreFontEngineModule.dll" Private="false" />
+    <Reference Include="UnityEngine.VideoModule" HintPath="$(AdofaiManaged)/UnityEngine.VideoModule.dll" Private="false" />
     <Reference Include="UnityEngine.IMGUIModule" HintPath="$(AdofaiManaged)/UnityEngine.IMGUIModule.dll" Private="false" />
   </ItemGroup>
   <Target Name="CheckSharedLibraries" AfterTargets="Build">

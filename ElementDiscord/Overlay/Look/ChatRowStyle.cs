@@ -46,12 +46,12 @@ internal static class ChatRowStyle
     return name.Length == 0 || char.IsSurrogate(name[0]) ? "" : name.Substring(0, 1);
   }
 
-  /// <summary>How clear a row is: the topmost of a full element the faintest (<see cref="Feed.ChatRow.Dim"/>).</summary>
-  public static float Opacity(int dim) =>
-    dim == 2 ? .36f
-    : dim == 1 ? .7f
-    : 1;
-
+  /// <summary>
+  /// How clear a row is while the top fades: the less of the element is left above its lower edge
+  /// (<paramref name="below"/>), the fainter. Only a full element fades.
+  /// </summary>
+  public static float Opacity(bool fade, float below, float tall, float limit, float size) =>
+    !fade || tall < limit - 1 ? 1 : Mathf.Lerp(.2f, 1, below / (ChatMeasures.Size(size) * 4));
   private static Color Rgb(int rgb) =>
     new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1);
 }

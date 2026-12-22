@@ -11,6 +11,13 @@ internal sealed class MessageWindow
   public const int Capacity = 40;
   private const int Remembered = 64;
 
+  // How long a link waits for its picture before it shows as what it is.
+  internal const long PictureWaitMs = 4000;
+
+  // Links that came a moment ago, each with when it stops waiting.
+  private readonly Dictionary<ulong, long> _waiting = new();
+  private long _nowMs;
+
   private readonly List<ChatLine> _lines = new(Capacity + 1);
 
   // A page asked for before a deletion must not bring the message back.
@@ -21,11 +28,27 @@ internal sealed class MessageWindow
   // Whether what shows may have changed; Publish then makes the new array.
   public bool Changed { get; private set; }
 
+  // Before changes are applied, each frame.
+  public void Advance(long nowMs)
+  {
+    _nowMs = nowMs;
+    if (_waiting.Count == 0)
+      return;
+    ulong late = 0;
+    foreach (var pair in _waiting)
+      if (nowMs >= pair.Value)
+        late = pair.Key;
+    if (late != 0)
+      Show(late);
+  }
+
   public void Apply(MessageChange change)
   {
     switch (change.What)
     {
       case MessageChange.Change.Created:
+        if (change.Line.PictureToCome)
+          _waiting[change.Line.Id] = _nowMs + PictureWaitMs;
         Add(change.Line);
         break;
       case MessageChange.Change.Updated:
@@ -44,16 +67,29 @@ internal sealed class MessageWindow
   public ChatLine[] Publish(long nowMs)
   {
     Changed = false;
+    var shown = new List<ChatLine>(_lines.Count);
     foreach (ChatLine line in _lines)
+    {
+      if (_waiting.ContainsKey(line.Id))
+        continue;
       if (line.ArrivedMs == 0)
         line.ArrivedMs = nowMs;
-    return Lines = _lines.ToArray();
+      shown.Add(line);
+    }
+    return Lines = shown.ToArray();
+  }
+
+  private void Show(ulong id)
+  {
+    if (_waiting.Remove(id))
+      Changed = true;
   }
 
   public void Clear()
   {
     _lines.Clear();
     _deleted.Clear();
+    _waiting.Clear();
     Lines = Array.Empty<ChatLine>();
     Changed = false;
   }
@@ -110,6 +146,8 @@ internal sealed class MessageWindow
     )
       return;
     _lines[at] = next;
+    // Its picture is here, or the player changed it into something else.
+    _waiting.Remove(next.Id);
     Changed = true;
   }
 
@@ -119,6 +157,7 @@ internal sealed class MessageWindow
     if (_deleted.Count > Remembered)
       _deleted.Dequeue();
     int at = Find(id);
+    _waiting.Remove(id);
     if (at < 0)
       return;
     _lines.RemoveAt(at);

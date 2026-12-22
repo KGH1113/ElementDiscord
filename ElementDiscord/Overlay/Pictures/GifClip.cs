@@ -6,22 +6,24 @@ namespace ElementDiscord.Overlay.Pictures;
 
 // A GIF playing. Its frames wait on the graphics card and one texture shows them in turn, so a frame changes
 // without the element noticing or anything being uploaded. Game thread.
-internal sealed class GifClip : IDisposable
+internal sealed class GifClip : IClip
 {
-  private readonly Texture2D[] _frames;
+  private Texture2D[] _frames;
   private readonly int[] _ends;
   private GifFile _file;
   private int _ready;
   private int _shown = -1;
 
-  public Texture2D Texture { get; }
+  private readonly Texture2D _texture;
+
+  public Texture Texture => _texture;
 
   public GifClip(GifFile file)
   {
     _file = file;
     _frames = new Texture2D[file.Frames.Count];
     _ends = file.Ends.ToArray();
-    Texture = PictureDecoder.From(file.Frames[0], file.Width, file.Height, mips: false);
+    _texture = PictureDecoder.From(file.Frames[0], file.Width, file.Height, mips: false);
   }
 
   // One frame is uploaded a call; it plays once all are there.
@@ -44,14 +46,21 @@ internal sealed class GifClip : IDisposable
     if (frame == _shown)
       return;
     _shown = frame;
-    Graphics.CopyTexture(_frames[frame], Texture);
+    Graphics.CopyTexture(_frames[frame], _texture);
   }
 
-  public void Dispose()
+  public void Freeze()
   {
     foreach (Texture2D frame in _frames)
       if (frame != null)
         Object.Destroy(frame);
-    Object.Destroy(Texture);
+    _frames = Array.Empty<Texture2D>();
+    _file = null;
+  }
+
+  public void Dispose()
+  {
+    Freeze();
+    Object.Destroy(_texture);
   }
 }

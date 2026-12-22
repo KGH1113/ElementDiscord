@@ -3,15 +3,20 @@ using System;
 namespace ElementDiscord.Discord.Pictures;
 
 // Where pictures may come from. Anyone in a channel can post an address, and fetching it would show its owner the
-// player's own; Discord's servers fetch those pictures instead, and only they and two well-known sets are asked.
+// player's own; Discord's servers fetch those pictures instead, and only they and a few well-known sets are asked.
 internal static class PictureHosts
 {
   private static readonly string[] Names =
   {
     "cdn.discordapp.com",
     "media.discordapp.net",
-    // GIFs from Discord's picker, which its own app also plays from there.
+    // GIFs from Discord's picker and its older ones, which its own app also plays from there.
+    "static.klipy.com",
+    "static1.klipy.com",
+    "static2.klipy.com",
     "media.tenor.com",
+    "media.giphy.com",
+    "i.giphy.com",
     // Unicode's emoji.
     "cdn.jsdelivr.net",
   };

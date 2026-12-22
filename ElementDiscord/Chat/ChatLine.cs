@@ -7,7 +7,7 @@ namespace ElementDiscord.Chat;
 internal sealed class ChatLine
 {
   // How many rows an element shows at most.
-  public const int Capacity = 10;
+  public const int Capacity = 32;
 
   // Around a mention in Text. ChatText.Clean takes both out of what people write.
   public const char MentionStart = '\uE000',
@@ -23,6 +23,9 @@ internal sealed class ChatLine
   public string Text = "";
   public ChatMedia[] Media = ChatMedia.None;
   public ChatNote Note;
+
+  // Only a link, whose picture Discord sends a moment later.
+  public bool PictureToCome;
 
   // The author's color in the server as 0xRRGGBB; -1 for none.
   public int Color = -1;

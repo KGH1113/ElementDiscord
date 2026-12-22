@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using ElementDiscord.Chat;
 using UnityEngine;
@@ -11,8 +12,8 @@ namespace ElementDiscord.Overlay.Pictures;
 // The pictures of the messages an element can show, and nothing older. Game thread; GIFs are unpacked beside it.
 internal sealed class MediaShelf : IDisposable
 {
-  // GIFs that move at once. The others show their first frame.
-  private const int MostClips = 4;
+  // GIFs that move at once.
+  private const int MostClips = 6;
 
   private readonly PictureLoader _loader;
   private readonly Action _changed;
@@ -20,8 +21,9 @@ internal sealed class MediaShelf : IDisposable
   private readonly HashSet<string> _uncovered = new();
   private readonly HashSet<string> _wanted = new();
   private readonly List<string> _gone = new();
-  private readonly ConcurrentQueue<(Entry Entry, GifFile File, string Still)> _unpacked = new();
-  private ChatLine[] _lines;
+  private readonly ConcurrentQueue<(Entry Entry, GifFile File, Action Failed)> _unpacked = new();
+  private readonly Queue<(Entry Entry, Action Next)> _broken = new();
+  private ChatLine[] _lines = Array.Empty<ChatLine>();
   private bool _disposed;
 
   public MediaShelf(PictureLoader loader, Action changed)
@@ -35,9 +37,9 @@ internal sealed class MediaShelf : IDisposable
     if (media.Address.Length == 0)
       return null;
     if (_entries.TryGetValue(media.Address, out Entry entry))
-      return entry.Clip?.Texture ?? entry.Texture;
-    _entries[media.Address] = entry = new Entry();
-    Load(entry, media.Address, media.Still);
+      return entry.Clip != null ? entry.Clip.Texture : entry.Texture;
+    _entries[media.Address] = entry = new Entry { Order = OrderOf(media) };
+    Load(entry, media, media.Address, 0);
     return null;
   }
 
@@ -57,7 +59,15 @@ internal sealed class MediaShelf : IDisposable
       LetGo(lines);
     }
     if (_unpacked.TryDequeue(out var unpacked))
-      Play(unpacked.Entry, unpacked.File, unpacked.Still);
+      PlayGif(unpacked.Entry, unpacked.File, unpacked.Failed);
+    // Not from inside the player's own call.
+    if (_broken.Count != 0)
+    {
+      var (entry, next) = _broken.Dequeue();
+      entry.Clip?.Dispose();
+      entry.Clip = null;
+      next();
+    }
     foreach (var pair in _entries)
       pair.Value.Clip?.Tick(nowMs);
   }
@@ -70,7 +80,8 @@ internal sealed class MediaShelf : IDisposable
     _entries.Clear();
   }
 
-  private void Load(Entry entry, string address, string still) =>
+  // next: which of the media's other addresses to try after this one.
+  private void Load(Entry entry, ChatMedia media, string address, int next) =>
     _loader.Load(
       address,
       data =>
@@ -78,37 +89,87 @@ internal sealed class MediaShelf : IDisposable
         if (entry.Gone || _disposed)
           return;
         if (GifFile.Is(data))
-          Task.Run(() => _unpacked.Enqueue((entry, GifFile.Read(data), still)));
+          Task.Run(() => _unpacked.Enqueue((entry, GifFile.Read(data), () => LoadNext(entry, media, next))));
+        else if (VideoClip.Is(data))
+          PlayVideo(entry, media, data, next);
         else if (data != null && PictureDecoder.Whole(data) is { } texture)
         {
           entry.Texture = texture;
           _changed();
         }
-        else if (still.Length != 0)
-          Load(entry, still, "");
+        else
+          LoadNext(entry, media, next);
       }
     );
 
-  private void Play(Entry entry, GifFile file, string still)
+  private void LoadNext(Entry entry, ChatMedia media, int next)
+  {
+    if (!entry.Gone && !_disposed && next < media.Others.Length)
+      Load(entry, media, media.Others[next], next + 1);
+  }
+
+  private void PlayGif(Entry entry, GifFile file, Action failed)
   {
     if (entry.Gone || _disposed)
       return;
-    // A bad file is no picture, like one that never came.
     if (file == null)
     {
-      if (still.Length != 0)
-        Load(entry, still, "");
+      failed();
       return;
     }
-    int playing = 0;
-    foreach (var pair in _entries)
-      if (pair.Value.Clip != null)
-        playing++;
-    if (playing < MostClips)
-      entry.Clip = new GifClip(file);
-    else
-      entry.Texture = PictureDecoder.From(file.Frames[0], file.Width, file.Height);
+    entry.Clip = new GifClip(file);
+    Settle();
     _changed();
+  }
+
+  private void PlayVideo(Entry entry, ChatMedia media, byte[] data, int next)
+  {
+    try
+    {
+      entry.Clip = new VideoClip(
+        data,
+        () =>
+        {
+          Settle();
+          _changed();
+        },
+        () => _broken.Enqueue((entry, () => LoadNext(entry, media, next)))
+      );
+    }
+    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+    {
+      LoadNext(entry, media, next);
+    }
+  }
+
+  // The newest messages' clips move; when there are too many, the oldest stop on the picture they show.
+  private void Settle()
+  {
+    while (true)
+    {
+      int moving = 0;
+      Entry oldest = null;
+      foreach (Entry entry in _entries.Values)
+        if (entry.Clip?.Texture != null && !entry.Frozen)
+        {
+          moving++;
+          if (oldest == null || entry.Order < oldest.Order)
+            oldest = entry;
+        }
+      if (moving <= MostClips)
+        return;
+      oldest.Frozen = true;
+      oldest.Clip.Freeze();
+    }
+  }
+
+  // An ID counts up with time.
+  private ulong OrderOf(ChatMedia media)
+  {
+    foreach (ChatLine line in _lines)
+      if (Array.IndexOf(line.Media, media) >= 0)
+        return line.Id;
+    return ulong.MaxValue;
   }
 
   private void LetGo(ChatLine[] lines)
@@ -135,7 +196,11 @@ internal sealed class MediaShelf : IDisposable
   private sealed class Entry : IDisposable
   {
     public Texture2D Texture;
-    public GifClip Clip;
+    public IClip Clip;
+
+    // Which message it is in, and whether its clip has stopped to leave room for newer ones.
+    public ulong Order;
+    public bool Frozen;
 
     // Let go while it was on its way.
     public bool Gone;

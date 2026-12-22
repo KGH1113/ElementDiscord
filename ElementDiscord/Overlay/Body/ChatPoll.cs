@@ -1,5 +1,6 @@
 using ElementDiscord.Chat;
 using ElementDiscord.Overlay.Feed;
+using ElementDiscord.Overlay.Look;
 using ElementDiscord.Overlay.Settings;
 using ElementDiscord.Session;
 
@@ -29,7 +30,7 @@ internal sealed class ChatPoll
     long hideMs = VisibleLines.HideMs(settings.HideOld, settings.HideAfterSeconds);
     if (hideMs > 0 && now >= _feed.NextExpiry && !CurrentChat.Session.Playing)
       CurrentChat.Session.Expire();
-    return _feed.Read(chat, now, settings.Rows, hideMs, settings.FadeTop);
+    return _feed.Read(chat, now, Rows(settings), hideMs);
   }
 
   private ChatShown Preview(ChatSettings settings, bool korean)
@@ -42,6 +43,8 @@ internal sealed class ChatPoll
       ChatStage stage = settings.Sample == ChatSampleMode.Mirror ? ChatStage.Editing ?? _stage : _stage;
       lines = stage.Lines(korean);
     }
-    return _feed.Read(lines, 0, settings.Rows, 0, settings.FadeTop);
+    return _feed.Read(lines, 0, Rows(settings), 0);
   }
+
+  private static int Rows(ChatSettings settings) => ChatMeasures.MostRows(settings.Height, settings.FontSize);
 }

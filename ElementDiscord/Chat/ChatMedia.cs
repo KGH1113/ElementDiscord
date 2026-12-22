@@ -23,8 +23,8 @@ internal sealed class ChatMedia
   // Where its picture is; empty for a sample, which has none.
   public string Address = "";
 
-  // A still one to show when Address fails; empty for none.
-  public string Still = "";
+  // Where else to look when Address fails, the best first and a still one last.
+  public string[] Others = Array.Empty<string>();
 
   // As Discord gives them, so its room is known before it comes.
   public int Width,

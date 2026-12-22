@@ -15,7 +15,7 @@ internal static class ChatMeasures
 {
   /// <summary>The widest edge Element draws around words, in percent of their size.</summary>
   public const float OutlineMax = 5;
-  public const int MostLines = 6;
+  public const int MostLines = 20;
 
   /// <summary>The app tag's corners. A shape's corners are fixed when it is made.</summary>
   public const float TagCorner = 4;
@@ -26,9 +26,22 @@ internal static class ChatMeasures
 
   public static float Width(float width) => Kept(width, 420, 120, 2400);
 
+  /// <summary>How tall the element is, or may grow.</summary>
+  public static float Height(float height) => Kept(height, 400, 40, 2400);
+
+  /// <summary>As many messages as could fit that height if each took one line: more are never drawn.</summary>
+  public static int MostRows(float height, float size) =>
+    Mathf.Clamp(Mathf.CeilToInt(Height(height) / (Size(size) * 1.2f)) + 1, 1, ChatLine.Capacity);
+
+  /// <summary>
+  /// Room around the messages inside what cuts them off, so the edge around words at a side is not cut with them.
+  /// </summary>
+  public static float CutRoom(float size) => Mathf.Ceil(Size(size) * .2f);
+
   public static float Outline(float percent) => Kept(percent, 0, 0, OutlineMax);
 
-  public static int Lines(int lines) => Mathf.Clamp(lines, 1, MostLines);
+  /// <summary>0 for as many as it needs.</summary>
+  public static int Lines(int lines, bool limit) => limit ? Mathf.Clamp(lines, 1, MostLines) : 0;
 
   /// <summary>Inside the panel; none without one, so the messages start at the element's edge.</summary>
   public static float Pad(float size, bool panel) => panel ? Em(size, .75f) : 0;
@@ -100,7 +113,9 @@ internal static class ChatMeasures
   /// font, or room enough before the first layout measured any.
   /// </summary>
   public static float LinesLimit(int lines, float one, float two, float size) =>
-    one > 0 && two > one ? one + (Lines(lines) - 1) * (two - one) + .5f : Mathf.Ceil(Size(size) * 1.5f * Lines(lines));
+    lines == 0 ? float.NaN
+    : one > 0 && two > one ? one + (lines - 1) * (two - one) + .5f
+    : Mathf.Ceil(Size(size) * 1.5f * lines);
 
   /// <summary>The panel's corners in whole even units, so few shapes are ever made; -1 without a panel.</summary>
   public static int Corner(bool show, float rounding) =>

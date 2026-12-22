@@ -228,9 +228,6 @@ namespace Element.Editor
         }
         ByName<SliderDrag>(screen.Column.Root, "Slider " + L("너비", "Width")).Moved(0, true);
         Apply();
-        for (int i = 0; i < 4; i++)
-          Press(ByName<Pressable>(screen.Column.Root, "Step up " + L("메시지 수", "Messages shown")));
-        Apply();
         Save("narrow");
         // English words need the row that opens a list, so only Korean has the two choices side by side.
         if (ko)
@@ -308,6 +305,20 @@ namespace Element.Editor
         }
         Apply();
         Save("pictures");
+        Press(ByName<Pressable>(screen.Column.Root, "Option " + L("오른쪽", "Right")));
+        Apply();
+        Save("right");
+        Press(ByName<Pressable>(screen.Column.Root, "Option " + L("배경", "Panel")));
+        Apply();
+        Press(ButtonWith(L("서버 이름", "Server name")));
+        Apply();
+        Shows("Element");
+        Save("server");
+        Call(screen, "Undo");
+        Press(ByName<Pressable>(screen.Column.Root, "Option " + L("배치", "Layout")));
+        Apply();
+        Call(screen, "Undo");
+        Apply();
         TMP_SubMeshUI[] emoji = PreviewBody(screen).GetComponentsInChildren<TMP_SubMeshUI>(false);
         Assert(emoji.Any(mesh => mesh.spriteAsset != null), "Emoji are drawn as pictures");
         var covered = Covers(PreviewBody(screen));
@@ -462,7 +473,8 @@ namespace Element.Editor
         Frame();
         Settle();
       }
-      Assert(Body(element).sizeDelta.y <= 1.5f, "Without messages nothing shows: " + Body(element).sizeDelta);
+      Assert(Words(Body(element)).Length == 0, "Without messages nothing shows");
+      Assert(Mathf.Abs(Body(element).sizeDelta.y - 400) < 1, "But its place is kept: " + Body(element).sizeDelta);
       clock = now;
     }
 
@@ -501,6 +513,7 @@ namespace Element.Editor
 
       public ConnectionState State { get; set; }
       public string ChannelName => "";
+      public string ServerName => "Element";
       public NamedItem[] Servers { get; } =
       {
         new(Home, "Element", "https://cdn.discordapp.com/icons/1/a.png"),

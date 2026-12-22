@@ -47,6 +47,7 @@ internal sealed class DiscordConnection : IDiscordConnection
   // Left for the game thread.
   private volatile int _state = (int)ConnectionState.Connecting;
   private volatile string _channelName = "";
+  private volatile string _serverName = "";
   private volatile NamedItem[] _servers = Array.Empty<NamedItem>();
   private volatile ServerChannels _channels;
   private DiscordTokens _newTokens;
@@ -75,6 +76,7 @@ internal sealed class DiscordConnection : IDiscordConnection
 
   public ConnectionState State => (ConnectionState)_state;
   public string ChannelName => _channelName;
+  public string ServerName => _serverName;
   public NamedItem[] Servers => _servers;
   public string Server => _wantedServer;
   public NamedItem[] Channels => _channels is { } found && found.Server == _wantedServer ? found.Items : null;
@@ -228,7 +230,7 @@ internal sealed class DiscordConnection : IDiscordConnection
   private void ShowChannel(RpcClient rpc, string channel)
   {
     _reader.Close(rpc);
-    _channelName = "";
+    _channelName = _serverName = "";
     if (channel.Length == 0)
     {
       _state = (int)ConnectionState.NeedsChannel;
@@ -240,6 +242,7 @@ internal sealed class DiscordConnection : IDiscordConnection
     {
       _reader.Open(rpc, channel);
       _channelName = _reader.Name;
+      _serverName = Array.Find(_servers, server => server.Id == _reader.Server)?.Name ?? "";
       // The list of channels opens where the player already is, unless they are looking elsewhere.
       if (_wantedServer.Length == 0)
         _wantedServer = _reader.Server;

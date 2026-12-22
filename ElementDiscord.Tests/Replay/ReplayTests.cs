@@ -52,12 +52,12 @@ internal static class ReplayTests
     next[^2] = Line(21, "edited");
     recorder.Publish(next, 0);
     Check(Texts(run.Player.Display) == "m20,edited,m22", "An edit keeps its place");
-    recorder.Publish(next = next.Concat(Enumerable.Range(30, 20).Select(i => Line((ulong)i))).ToArray(), 0);
+    recorder.Publish(next = next.Concat(Enumerable.Range(30, 40).Select(i => Line((ulong)i))).ToArray(), 0);
     Check(Texts(run.Player.Display) == Texts(next.TakeLast(ChatLine.Capacity).ToArray()), "As many as an element shows");
 
-    ChatLine sent = Line(60, "a" + ChatEmoji.Server("123456789", "wave") + ChatEmoji.Mark("😀"));
+    ChatLine sent = Line(160, "a" + ChatEmoji.Server("123456789", "wave") + ChatEmoji.Mark("😀"));
     sent.Media = new[] { new ChatMedia { Address = "https://media.discordapp.net/attachments/1/2/cat.png", Name = "cat.png" } };
-    ChatLine passed = Line(61, "");
+    ChatLine passed = Line(161, "");
     passed.Note = ChatNote.Forwarded;
     recorder.Publish(next = next.Concat(new[] { sent, passed }).ToArray(), 0);
     ChatLine[] kept = run.Player.Display;

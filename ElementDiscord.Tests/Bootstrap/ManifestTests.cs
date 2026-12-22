@@ -40,7 +40,10 @@ internal static class ManifestTests
     Check(
       Array.TrueForAll(
         typeof(ChatSettings).GetFields(),
-        f => !f.Name.Contains("Client") && !f.Name.Contains("Token") && !f.Name.Contains("Id") && !f.Name.Contains("Server")
+        // A switch names no one.
+        f =>
+          f.FieldType == typeof(bool)
+          || (!f.Name.Contains("Client") && !f.Name.Contains("Token") && !f.Name.Contains("Id") && !f.Name.Contains("Server"))
       ),
       "session leaks into settings"
     );

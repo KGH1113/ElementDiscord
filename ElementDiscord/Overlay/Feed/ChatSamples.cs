@@ -61,6 +61,9 @@ internal static class ChatSamples
   /// <summary>The channel's name while the sample shows.</summary>
   public static string Channel(bool korean) => korean ? "일반" : "general";
 
+  /// <summary>And its server's.</summary>
+  public static string Server(bool korean) => korean ? "예시 서버" : "Sample server";
+
   private static string Mention(string name) => ChatLine.MentionStart + name + ChatLine.MentionEnd;
 
   private static ChatLine Line(

@@ -47,8 +47,11 @@ internal static class ChatPresets
   /// </summary>
   public static void Thumbnail(ChatSettings settings)
   {
-    settings.Rows = 2;
+    settings.Height = 2400;
+    settings.FixedHeight = false;
+    settings.Align = 0;
     settings.Lines = 1;
+    settings.LimitLines = true;
     settings.Width = Mathf.Round(ChatMeasures.Size(settings.FontSize) * ThumbnailEms);
     settings.Spacing = 6;
     settings.Density = ChatDensity.Cozy;

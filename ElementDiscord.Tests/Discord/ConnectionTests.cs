@@ -55,7 +55,7 @@ internal static class ConnectionTests
     discord.History = new JArray(FakeDiscord.Message(12, "second"), FakeDiscord.Message(11, "first"));
     using var connection = Connect(discord, Token("good"), General);
     Until(() => connection.State == ConnectionState.Live, "live");
-    Check(connection.ChannelName == "general" && connection.Servers.Single().Name == "Home", "Names");
+    Check(connection.ChannelName == "general" && connection.Servers.Single().Name == "Home" && connection.ServerName == "Home", "Names");
     lock (discord.Subscribed)
       Check(
         discord.Subscribed.SequenceEqual(

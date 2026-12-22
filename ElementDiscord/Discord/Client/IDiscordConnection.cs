@@ -13,6 +13,9 @@ internal interface IDiscordConnection : IDisposable
 
   // The channel being read, as Discord names it; empty until it is known.
   string ChannelName { get; }
+
+  // The name of the server it is in, likewise.
+  string ServerName { get; }
   NamedItem[] Servers { get; }
 
   // The server browsed last, or the one the channel being read is in; empty until either is known.

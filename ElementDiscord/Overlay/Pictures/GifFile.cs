@@ -10,7 +10,7 @@ internal sealed class GifFile
 {
   // More than this in frames is played at a lower rate, and larger ones are made smaller.
   public const int MostFrames = 90;
-  private const int MostPixels = 3 * 1024 * 1024;
+  private const int MostPixels = 2 * 1024 * 1024;
   private const int LargestSide = 2048,
     MostWork = 400 * 1024 * 1024;
 

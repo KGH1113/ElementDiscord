@@ -31,6 +31,7 @@ internal sealed class ChatSession : IChatSession, IDisposable
   public string ClientId { get; private set; }
   public string ChannelId { get; private set; }
   public string ChannelName { get; private set; }
+  public string ServerName => _connection?.ServerName ?? "";
   public string Server => _connection?.Server ?? "";
   public long NowMs => Playing ? _replay.NowMs : _liveMs;
   public bool ReplayAvailable => _replay.Available;
@@ -173,6 +174,7 @@ internal sealed class ChatSession : IChatSession, IDisposable
 
   private void Deliver()
   {
+    _window.Advance(_liveMs);
     for (int i = 0; i < ChangesPerTick && _connection.TryTake(out MessageChange change); i++)
       // Sent before the worker heard of another channel.
       if (change.Channel == ChannelId)

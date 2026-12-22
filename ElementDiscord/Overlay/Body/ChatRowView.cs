@@ -15,84 +15,93 @@ internal sealed class ChatRowView
   private readonly Polled<int> _pictures;
   private readonly int _lines;
   private readonly bool _compact;
+  private readonly bool _right;
+  private readonly ChatPane _pane;
+  private readonly State<float> _head;
 
   public ChatRowView(
     ElementContext<ChatSettings> element,
     ChatLineHeights heights,
     Polled<int> pictures,
+    ChatPane pane,
+    State<float> head,
     int lines,
-    bool compact
+    bool compact,
+    bool right
   )
   {
     _element = element;
     _heights = heights;
     _pictures = pictures;
+    _pane = pane;
+    _head = head;
     _lines = lines;
     _compact = compact;
+    _right = right;
   }
 
-  // Fainter at the top of a full element. Without a message it takes no room.
-  public View Row(ItemSlot<ChatRow> row) =>
-    If(
-      () => row.Value.Shown,
-      () =>
-        (_compact ? Compact(row) : Cozy(row))
-          .Padding(() => ChatMeasures.RowPadding(_element.Settings.FontSize))
-          .Frame(maxWidth: float.PositiveInfinity, alignment: Alignment.Leading)
-          .Background(If(() => row.Value.Mentioned && _element.Settings.MarkMentions, Mark))
-          .Opacity(() => ChatRowStyle.Opacity(row.Value.Dim))
-          .Padding(() =>
-            new Insets(
-              ChatMeasures.Above(row.Value, _element.Settings.Spacing, _element.Settings.FontSize, _compact),
-              0,
-              0,
-              0
-            )
-          )
-    );
+  private HAlignment Side => _right ? HAlignment.Trailing : HAlignment.Leading;
+  private Alignment Top => _right ? Alignment.TopTrailing : Alignment.TopLeading;
+  private Alignment Middle => _right ? Alignment.Trailing : Alignment.Leading;
+
+  // Room on the side a message starts from.
+  [ElementUI.Pure]
+  private static Insets Before(bool right, float room) => right ? new Insets(0, 0, 0, room) : new Insets(0, room, 0, 0);
+
+  // Without a message it takes no room.
+  public View Row(ItemSlot<ChatRow> row) => If(() => row.Value.Shown, () => _pane.Fading(Shown(row), _head));
+
+  private View Shown(ItemSlot<ChatRow> row) =>
+    (_compact ? Compact(row) : Cozy(row))
+      .Padding(() => ChatMeasures.RowPadding(_element.Settings.FontSize))
+      .Frame(maxWidth: float.PositiveInfinity, alignment: Middle)
+      .Background(If(() => row.Value.Mentioned && _element.Settings.MarkMentions, Mark))
+      .Padding(() =>
+        new Insets(
+          ChatMeasures.Above(row.Value, _element.Settings.Spacing, _element.Settings.FontSize, _compact),
+          0,
+          0,
+          0
+        )
+      );
 
   // The picture hangs over the room the words leave at their start, so a message of one line is no taller for it
   // than Discord's: the row is as tall as the picture at least.
   private View Cozy(ItemSlot<ChatRow> row) =>
-    VStack(0, HAlignment.Leading, If(() => row.Value.Starts && _element.Settings.ShowNames, () => Head(row)), Message(row), Media(row))
-      .Padding(() =>
-        new Insets(0, ChatMeasures.Indent(_element.Settings.FontSize, _element.Settings.ShowAvatars), 0, 0)
-      )
+    VStack(0, Side, If(() => row.Value.Starts && _element.Settings.ShowNames, () => Head(row)), Message(row), Media(row))
+      .Padding(() => Before(_right, ChatMeasures.Indent(_element.Settings.FontSize, _element.Settings.ShowAvatars)))
       .Frame(
         minHeight: () =>
           row.Value.Starts && _element.Settings.ShowAvatars ? ChatMeasures.Avatar(_element.Settings.FontSize) : 0f,
-        alignment: Alignment.TopLeading
+        alignment: Top
       )
       .Overlay(
         If(
           () => row.Value.Starts && _element.Settings.ShowAvatars,
           () => AvatarView.Body(_element, row, _pictures)
         ),
-        Alignment.TopLeading
+        Top
       );
 
-  private View Head(ItemSlot<ChatRow> row) =>
-    HStack(
-      0,
-      VAlignment.Center,
-      Edged(Text(() => ChatWords.Name(row.Value.Name, _pictures.Value)))
-        .RichText()
-        .LineLimit(1)
-        .Foreground(() => ChatRowStyle.NameInk(row.Value.Line, _element.Settings)),
-      If(() => row.Value.App, Tag),
-      If(
-        () => _element.Settings.ShowTimes,
-        () =>
-          Edged(Text(() => ChatWords.Time(row.Value.Line, _element.Korean)))
-            .Font(() =>
-              ElementUI.Font.Custom(_element.Settings.Font, ChatMeasures.SmallSize(_element.Settings.FontSize))
-            )
-            .Foreground(() => _element.Settings.TimeColor)
-            .LineLimit(1)
-            .Padding(() => new Insets(0, ChatMeasures.Between(_element.Settings.FontSize), 0, 0))
-            .LayoutPriority(1)
-      )
-    );
+  // The name stands beside the picture, on whichever side that is.
+  private View Head(ItemSlot<ChatRow> row)
+  {
+    View name = Edged(Text(() => ChatWords.Name(row.Value.Name, _pictures.Value)))
+      .RichText()
+      .LineLimit(1)
+      .Foreground(() => ChatRowStyle.NameInk(row.Value.Line, _element.Settings));
+    View tag = If(() => row.Value.App, Tag);
+    View time = If(() => _element.Settings.ShowTimes, () => Time(row));
+    return _right ? HStack(0, VAlignment.Center, time, tag, name) : HStack(0, VAlignment.Center, name, tag, time);
+  }
+
+  private View Time(ItemSlot<ChatRow> row) =>
+    Edged(Text(() => ChatWords.Time(row.Value.Line, _element.Korean)))
+      .Font(() => ElementUI.Font.Custom(_element.Settings.Font, ChatMeasures.SmallSize(_element.Settings.FontSize)))
+      .Foreground(() => _element.Settings.TimeColor)
+      .LineLimit(1)
+      .Padding(() => Before(_right, ChatMeasures.Between(_element.Settings.FontSize)))
+      .LayoutPriority(1);
 
   // Discord's tag on what an app wrote.
   private View Tag() =>
@@ -102,7 +111,7 @@ internal sealed class ChatRowView
       .LineLimit(1)
       .Padding(() => ChatMeasures.TagPadding(_element.Settings.FontSize))
       .Background(RoundedRectangle(ChatMeasures.TagCorner).Fill(ChatRowStyle.Blurple))
-      .Padding(() => new Insets(0, ChatMeasures.Between(_element.Settings.FontSize), 0, 0))
+      .Padding(() => Before(_right, ChatMeasures.Between(_element.Settings.FontSize)))
       .LayoutPriority(1);
 
   private View Message(ItemSlot<ChatRow> row) =>
@@ -131,7 +140,7 @@ internal sealed class ChatRowView
       () => MediaView.Body(_element, row, _pictures, _compact)
     );
 
-  private View Compact(ItemSlot<ChatRow> row) => VStack(0, HAlignment.Leading, Run(row), Media(row));
+  private View Compact(ItemSlot<ChatRow> row) => VStack(0, Side, Run(row), Media(row));
 
   private View Run(ItemSlot<ChatRow> row) =>
     Lines(
@@ -160,15 +169,16 @@ internal sealed class ChatRowView
       .RichText()
       .Foreground(() => _element.Settings.TextColor)
       .LineLimit(_lines)
+      .TextAlignment(_right ? TextAlign.Trailing : TextAlign.Leading)
       .Frame(
         maxHeight: () =>
           ChatMeasures.LinesLimit(_lines, _heights.One.Value, _heights.Two.Value, _element.Settings.FontSize),
-        alignment: Alignment.TopLeading
+        alignment: Top
       );
 
   private View Mark() =>
     ZStack(
-      Alignment.Leading,
+      Middle,
       Rectangle().Fill(ChatRowStyle.MentionFill),
       Rectangle()
         .Fill(ChatRowStyle.MentionBar)

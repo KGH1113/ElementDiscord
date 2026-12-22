@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using ElementDiscord.Chat;
 using Newtonsoft.Json.Linq;
 
@@ -18,6 +19,12 @@ internal static class MediaReader
 
   // Bits of an attachment's flags, of which Discord documents only some.
   private const int SpoilerFlag = 8;
+
+  private static readonly Regex PictureLink = new(
+    @"^\s*https?://(([a-z0-9-]+\.)*(tenor\.com|klipy\.com|giphy\.com)/\S+|\S+\.(gif|png|jpe?g|webp|avif)(\?\S*)?)\s*$",
+    RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
+    TimeSpan.FromMilliseconds(50)
+  );
 
   // Null when the object says nothing about them.
   public static ChatMedia[] Read(JObject message)
@@ -85,27 +92,61 @@ internal static class MediaReader
     JObject picture = (item["image"] ?? new JObject()) as JObject;
     if (picture == null || MessageReader.Text(picture, "proxy_url").Length == 0)
       picture = item["thumbnail"] as JObject;
-    if (picture == null)
+    if (picture == null && type != "gifv")
       return null;
+    if (type == "gifv")
+      return Moving(item, picture);
     ChatMedia media = Make(
       picture,
       type == "video" ? MediaKind.Video
-        : type == "gifv" || PathExtension(MessageReader.Text(picture, "proxy_url")) == "gif" ? MediaKind.Animation
+        : PathExtension(MessageReader.Text(picture, "proxy_url")) == "gif" ? MediaKind.Animation
         : MediaKind.Picture
     );
     if (media == null)
       return null;
     media.Name = ChatText.Clean(MessageReader.Text(item, "title"), 60);
-    if (type == "gifv" && Tenor(item) is { } moving)
-      (media.Address, media.Still) = (moving, media.Address);
     return media;
   }
+
+  // A GIF from a site that keeps them. It comes as a short video and a still picture, hardly ever as a GIF.
+  private static ChatMedia Moving(JObject item, JObject picture)
+  {
+    var video = item["video"] as JObject;
+    ChatMedia media = Make(picture, MediaKind.Animation) ?? Make(video, MediaKind.Animation);
+    if (media == null)
+      return null;
+    var addresses = new List<string>();
+    void Add(string address)
+    {
+      if (!string.IsNullOrEmpty(address) && address.StartsWith("https://", StringComparison.Ordinal) && !addresses.Contains(address))
+        addresses.Add(address);
+    }
+    Add(Tenor(item));
+    Add(MessageReader.Text(video, "url"));
+    Add(MessageReader.Text(video, "proxy_url"));
+    if (Make(picture, MediaKind.Picture) is { } still)
+    {
+      // It may move after all.
+      if (PathExtension(still.Address) == "gif")
+        Add(media.Address);
+      Add(still.Address);
+    }
+    media.Address = addresses[0];
+    media.Others = addresses.GetRange(1, addresses.Count - 1).ToArray();
+    media.Name = ChatText.Clean(MessageReader.Text(item, "title"), 60);
+    return media;
+  }
+
+  // A message that is nothing but a link Discord will soon show as such a picture.
+  public static bool PictureToCome(string content) => PictureLink.IsMatch(content);
 
   // A link that is nothing but its picture, which Discord shows without the link.
   public static bool IsOnlyPicture(JObject embed) => MessageReader.Text(embed, "type") is "image" or "gifv";
 
   private static ChatMedia Make(JObject item, MediaKind kind)
   {
+    if (item == null)
+      return null;
     int width = Number(item, "width"),
       height = Number(item, "height");
     string address = MessageReader.Text(item, "proxy_url");

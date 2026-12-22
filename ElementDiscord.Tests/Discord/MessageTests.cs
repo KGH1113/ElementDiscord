@@ -62,7 +62,7 @@ internal static class MessageTests
     message["embeds"] = new JArray(new JObject { ["type"] = "rich", ["title"] = "Build", ["description"] = "done" });
     Check(Text("") == "Build done", "An app's card");
     message.Remove("embeds");
-    Check(Text(new string('x', 590) + " <@100000000000000001> " + new string('y', 90)).Length <= 601, "Long text is cut");
+    Check(Text(new string('x', 1990) + " <@100000000000000001> " + new string('y', 90)).Length <= 2001, "Long text is cut");
 
     message["author"]["avatar"] = "../../evil?x";
     message["author_color"] = "red";
@@ -127,7 +127,43 @@ internal static class MessageTests
     );
     ChatLine gif = MessageReader.Read(message, "");
     Check(gif.Text == "" && gif.Media.Single().Address == "https://media.tenor.com/1S3s5iesWX0AAAAM/cat.gif", "A picked GIF moves, without its link");
-    Check(gif.Media[0].Still.StartsWith("https://images-ext-1.discordapp.net/"), "And has a still one to fall back on");
+    Check(gif.Media[0].Others[^1].StartsWith("https://images-ext-1.discordapp.net/"), "And has a still one to fall back on");
+    message["content"] = "https://klipy.com/gifs/cat-1";
+    message["embeds"] = new JArray(
+      new JObject
+      {
+        ["type"] = "gifv",
+        ["video"] = new JObject
+        {
+          ["url"] = "https://static.klipy.com/ii/a/b/c/x.mp4",
+          ["proxy_url"] = "https://images-ext-1.discordapp.net/external/x/https/static.klipy.com/ii/a/b/c/x.mp4",
+        },
+        ["thumbnail"] = new JObject
+        {
+          ["url"] = "https://static.klipy.com/ii/a/b/c/y.webp",
+          ["proxy_url"] = "https://images-ext-1.discordapp.net/external/y/https/static.klipy.com/ii/a/b/c/y.webp",
+          ["width"] = 498,
+          ["height"] = 280,
+        },
+      }
+    );
+    ChatMedia klipy = MessageReader.Read(message, "").Media.Single();
+    Check(
+      klipy.Address.EndsWith("/x.mp4") && klipy.Others.Length == 2 && klipy.Others[1].Contains("y.webp?format=png"),
+      "Klipy has no GIF: its video, Discord's copy of it, then the still picture"
+    );
+    message.Remove("embeds");
+    foreach (string link in new[] { "https://klipy.com/gifs/cat-1", "https://tenor.com/view/cat-gif-1 ", "https://a.b/c.gif?x=1" })
+    {
+      message["content"] = link;
+      Check(MessageReader.Read(message, "").PictureToCome, link);
+    }
+    foreach (string other in new[] { "https://youtu.be/x", "see https://a.b/c.gif", "tenor.com", "https://nottenor.com/x" })
+    {
+      message["content"] = other;
+      Check(!MessageReader.Read(message, "").PictureToCome, other);
+    }
+    message["content"] = "https://tenor.com/view/cat-gif-1";
     message["embeds"] = new JArray(new JObject { ["type"] = "image", ["thumbnail"] = new JObject { ["proxy_url"] = "http://evil/x.png", ["width"] = 5, ["height"] = 5 } });
     gif = MessageReader.Read(message, "");
     Check(gif.Media.Length == 0 && gif.Text.StartsWith("https"), "Only Discord's copies");
@@ -178,6 +214,23 @@ internal static class MessageTests
     Check(Shown() == "1new,6t,9t", "Deleted while away, and newer than the page");
     window.Apply(MessageChange.Page("c", Array.Empty<ChatLine>()));
     Check(!window.Changed, "An empty page says nothing");
+
+    var link = Line(9000, "https://klipy.com/gifs/cat-1");
+    link.PictureToCome = true;
+    window.Advance(1000);
+    window.Apply(MessageChange.Created("c", link));
+    Check(!Shown().Contains("klipy"), "A link waits for its picture");
+    window.Apply(MessageChange.Updated("c", new ChatLine { Id = 9000, Text = "", Media = new[] { picture } }));
+    Check(window.Changed && window.Publish(5)[^1].Media.Length == 1 && !Shown().Contains("klipy"), "And shows with it");
+    link = Line(9001, "https://klipy.com/gifs/cat-2");
+    link.PictureToCome = true;
+    window.Apply(MessageChange.Created("c", link));
+    window.Advance(1000 + MessageWindow.PictureWaitMs - 1);
+    Check(!Shown().Contains("cat-2"), "Not yet");
+    window.Advance(1000 + MessageWindow.PictureWaitMs);
+    Check(window.Changed && Shown().Contains("cat-2"), "Without a picture it is a link after all");
+    window.Apply(MessageChange.Deleted("c", 9000));
+    window.Apply(MessageChange.Deleted("c", 9001));
 
     for (ulong id = 10; id < 200; id++)
       window.Apply(MessageChange.Created("c", Line(id)));
