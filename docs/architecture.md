@@ -2,13 +2,14 @@
 
 ElementDiscord is a Unity Mod Manager mod that adds a Discord channel's messages to the Element overlay. It
 follows ElementChat: a folder's path is its namespace, one top-level type per file, and unique file names,
-because the Unity preview copies the sources flat.
+because the Unity preview copies the sources flat. `Updates/ModIdentity` alone has another namespace, the one Element's
+shared sources look in.
 
 ## Folders and what each may know
 
 | Folder | Holds | May know |
 | --- | --- | --- |
-| `Main.cs` | UMM's entry | `Bootstrap` |
+| `Main.cs` | UMM's entry | `Bootstrap`, `Updates` |
 | `Bootstrap/` | `DiscordMod` (composition root), `ChatPreferences`, `OverlayPlacement` | everything it connects |
 | `Chat/` | lines, connection state, text filter, emoji, media, `IPictureSource` | no other folder |
 | `Discord/Ipc/` | the local pipe, its frames, RPC commands and events | `Chat` |
@@ -16,6 +17,7 @@ because the Unity preview copies the sources flat.
 | `Discord/Messages/` | reading message objects, the window of newest messages | `Chat` |
 | `Discord/Pictures/` | downloading pictures, and from where | `Chat` |
 | `Discord/Client/` | the worker that keeps one app connected | `Chat`, `Discord` |
+| `Updates/` | this mod's name and address for the shared launcher, the update switch, UMM's panel | no other folder |
 | `Replay/` | chat in TUFReplay's replays, as in ElementChat | `Chat`, `Session`'s `IChatReplay` |
 | `Session/` | what is shown now and what is remembered | `Chat`, `Discord/Auth`, `Client`, `Messages` |
 | `Overlay/` | the element: `Settings`, `Look`, `Feed`, `Pictures`, `Body` | `Chat`, `Session` |
@@ -88,6 +90,18 @@ units (800 by 400 for each picture), so a new picture needs new marks.
 - `ReplayLine` holds no Discord ID, picture or channel name. `Tint` stands in for the account.
 - A replay may come from a stranger, so `ReplayPlayer` bounds every field and cleans every text again.
 
+## Updates
+
+UMM starts `ElementDiscord.Launcher`, which picks a version folder, updates it and calls `Main.Load` in it
+([auto-update.md](auto-update.md), Korean). `ElementDiscord.Launcher/` and `ElementDiscord.Updater/` compile Element's
+sources with this mod's `ModIdentity`, so there is nothing of their own to change here.
+
+- UMM's entry then names the launcher's assembly, where Element would find no elements. `ModEntryAssembly` points it at
+  the mod.
+- `Info.json` says which ElementKit the build needs (`ElementKit`). `ManifestTests` holds it against the DLL, and the release
+  manifest carries it, so a copy beside an older Element waits.
+- `Main.Load` must succeed without Element. A failed start marks the version as broken for good.
+
 ## Contracts that must not change
 
 - `ElementDiscord.Main.Load` and the element key `discord-chat`.
@@ -97,4 +111,5 @@ units (800 by 400 for each picture), so a new picture needs new marks.
 - `DiscordApp.RedirectUri`: players have registered it with their apps.
 - The names of `ChatSettings`' public fields. Colors there are `UnityEngine.Color`, because the game's
   JsonUtility leaves ElementKit's `Paint` out of a save.
+- What an older launcher and updater expect of a new release ([auto-update.md](auto-update.md)).
 - ElementKit and ElementUI are referenced with `Private="false"`, and `Info.json` and the project have the same version.

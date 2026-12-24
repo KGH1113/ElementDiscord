@@ -1,16 +1,28 @@
+using System;
 using ElementDiscord.Bootstrap;
+using ElementDiscord.Updates;
 using UnityModManagerNet;
 
 namespace ElementDiscord;
 
-// UMM's entry and nothing else.
+// UMM's entry and nothing else. The launcher calls it for the version it picked.
 public static class Main
 {
   private static DiscordMod _mod;
 
   public static bool Load(UnityModManager.ModEntry mod)
   {
-    _mod ??= new DiscordMod(message => mod.Logger.Warning(message));
+    ModEntryAssembly.Use(mod, typeof(Main).Assembly, mod.Logger.Warning);
+    var updates = new ModUpdates(mod.Path, mod.Logger.Warning);
+    mod.OnGUI = _ => UpdatePanel.Draw(updates);
+    // Element brings ElementKit. Failing without it would make the launcher take a new version for a broken one
+    // and never offer it again, so the mod starts, does nothing and says what is missing.
+    if (Type.GetType("ElementKit.Kit, ElementKit") == null)
+    {
+      mod.Info.DisplayName += " <color=red>[Needs Element]</color>";
+      return true;
+    }
+    _mod ??= new DiscordMod(mod.Logger.Warning);
     mod.OnToggle = Toggle;
     mod.OnUpdate = (entry, _) =>
     {

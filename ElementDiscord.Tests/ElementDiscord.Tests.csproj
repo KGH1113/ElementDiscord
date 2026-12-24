@@ -8,6 +8,9 @@
     <Compile Remove="Editor/**/*.cs" />
     <EmbeddedResource Include="Pictures/test.*" LogicalName="%(Filename)%(Extension)" />
     <ProjectReference Include="../ElementDiscord/ElementDiscord.csproj" />
+    <!-- Built along with the mod. scripts/update-check tries them. -->
+    <ProjectReference Include="../ElementDiscord.Launcher/ElementDiscord.Launcher.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../ElementDiscord.Updater/ElementDiscord.Updater.csproj" ReferenceOutputAssembly="false" />
     <Reference Include="ElementKit" HintPath="$(ElementKitDll)" />
     <Reference Include="ElementUI.Core" HintPath="$(ElementUiDll)" />
     <Reference Include="UnityModManager" HintPath="$(UnityModManagerDll)" />

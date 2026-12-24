@@ -4,9 +4,11 @@
 
 Discord 데스크톱 앱과 [Element](https://github.com/KGH1113/Element) 2.0.2 이상이 필요합니다.
 
-1. `ElementDiscord.zip`의 `ElementDiscord` 폴더를 얼불춤의 `Mods`에 넣습니다.
+1. [최신 릴리스](https://github.com/KGH1113/ElementDiscord/releases/latest)에서 `ElementDiscord-windows.zip`이나 `ElementDiscord-macos.zip`을 받아, 안에 있는 `ElementDiscord` 폴더를 얼불춤의 `Mods`에 넣습니다.
 2. 게임에서 **왼쪽 Ctrl + F9 → 오버레이 → 요소 추가 → 기타 → Discord 채팅**을 선택합니다.
 3. **Discord 연결**을 누르고 화면에 나오는 순서를 따라 하세요. 처음 한 번만 내 Discord 앱을 만들고, 다음부터는 로그인만 하면 됩니다.
+
+그다음부터는 게임을 켤 때 새 버전을 스스로 받아 적용합니다. 끄려면 UMM 창(Ctrl + F10)에서 ElementDiscord의 **자동 업데이트**를 끄세요.
 
 ## 내 Discord 앱 만들기
 
@@ -67,15 +69,17 @@ Discord 데스크톱 앱과 [Element](https://github.com/KGH1113/Element) 2.0.2 
 
 ## 개발용 확인
 
-폴더 구조와 지켜야 할 계약은 [architecture.md](architecture.md)를 보세요. 경로 설정은 [설정 예시](../.env.example)를 `.env`로 복사해 바꿉니다.
+폴더 구조와 지켜야 할 계약은 [architecture.md](architecture.md), 업데이트와 릴리스는 [auto-update.md](auto-update.md)를 보세요. 빌드에는 `../impl-resourcepack`에 받아 둔 [Element](https://github.com/KGH1113/Element) 소스가 필요합니다. 다른 경로는 [설정 예시](../.env.example)를 `.env`로 복사해 바꿉니다.
 
 | 명령 | 확인하는 내용 |
 | --- | --- |
 | `./scripts/run.sh build` | 모드와 테스트 빌드 |
 | `./scripts/run.sh check` | 빌드 후 테스트를 나란히 실행. `ELEMENT_DISCORD_INSTALLED=1`이면 켜져 있는 Discord 앱과의 연결도 확인 |
 | `./scripts/run.sh ui-check` | 별도 Unity 프로젝트에서 한국어·영어 화면을 그려 `build/ElementDiscord-preview/`에 저장 |
-| `./scripts/run.sh package` | 테스트 후 `build/ElementDiscord.zip` 생성과 검증 |
-| `./scripts/run.sh install` | 검증한 두 파일을 `Mods/ElementDiscord`에 설치 |
+| `./scripts/run.sh package` | 테스트 후 `build/ElementDiscord-macos.zip`, `ElementDiscord-windows.zip`과 업데이트 매니페스트 생성 |
+| `./scripts/run.sh update-check` | 게임 없이 진짜 UnityModManager로 켜서 업데이트, 되돌리기, 끊긴 네트워크 확인 |
+| `./scripts/run.sh install` | 테스트 후 `Mods/ElementDiscord`에 설치. 게임이 켜져 있으면 멈춤 |
+| `./scripts/run.sh release` | 확인을 모두 거친 패키지를 GitHub 릴리스로 게시 |
 
 ## 출처
 

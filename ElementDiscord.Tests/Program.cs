@@ -6,6 +6,7 @@ using ElementDiscord.Tests.Overlay;
 using ElementDiscord.Tests.Pictures;
 using ElementDiscord.Tests.Replay;
 using ElementDiscord.Tests.Session;
+using ElementDiscord.Tests.Updates;
 
 namespace ElementDiscord.Tests;
 
@@ -16,6 +17,7 @@ internal static class Program
   {
     ("manifest", ManifestTests.Run),
     ("architecture", ArchitectureTests.Run),
+    ("updates", UpdateTests.Run),
     ("frames", FrameTests.Run),
     ("auth", AuthTests.Run),
     ("messages", MessageTests.Run),
